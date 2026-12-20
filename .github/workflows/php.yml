@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  COMPOSER_VERSION: "2.11.4"
+
 jobs:
   php:
     name: PHP ${{ matrix.php }}
@@ -26,7 +29,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, mbstring
-          tools: composer:v2
+          tools: composer:${{ env.COMPOSER_VERSION }}
           coverage: none
       - name: Check PHP syntax
         run: find editorial_markdown examples tests -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -l
@@ -68,7 +71,7 @@ jobs:
         with:
           php-version: '8.4'
           extensions: curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, simplexml, zip
-          tools: composer:v2
+          tools: composer:${{ env.COMPOSER_VERSION }}
           coverage: none
       - name: Audit dependencies and test ZIP and Composer installations
         run: bash scripts/test-release.sh dist
@@ -88,7 +91,7 @@ jobs:
         with:
           php-version: '8.4'
           extensions: curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, simplexml, zip
-          tools: composer:v2
+          tools: composer:${{ env.COMPOSER_VERSION }}
           coverage: none
       - name: Require current server compatibility results
         run: bash scripts/release-matrix.sh --check

@@ -1,8 +1,8 @@
 # Release readiness
 
-## 0.4.1
+## 0.4.2
 
-This repository starts with a new Git history. Earlier versions in the changelog describe the package lineage. No previous release artifacts or tags are published here.
+Check the package icon on fresh installation and upgrade from 0.4.1. Compare two independent builds using the pinned Composer version.
 
 ## Required version matrix
 

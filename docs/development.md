@@ -33,7 +33,9 @@ Run `bash tests/integration/run.sh` after installing the locked converter to tes
 
 ## Build a release
 
-From a clean checkout, run `bash scripts/test-release.sh dist` with a new output directory. The builder reads committed files from HEAD. It requires Python 3, Composer and the integration test prerequisites above. The integration test exercises the extracted operator bundle. Check the version in the controller and check the release notes when changing versions.
+Use Composer 2.11.4 on PATH for release builds. Composer generates bundled PHP files that can differ between versions. This pin applies only to building archives. Update the builder and workflow together and compare SHA-256 checksums across two builds.
+
+From a clean checkout, run `bash scripts/test-release.sh dist` with a new output directory. The builder reads committed files from HEAD. It requires Python 3, Composer, PHP GD for the icon check and the integration test prerequisites above. The integration test exercises the extracted operator bundle. Check the version in the controller and check the release notes when changing versions.
 
 ### Required compatibility matrix
 

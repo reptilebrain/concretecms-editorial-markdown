@@ -2,6 +2,16 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## 0.4.2 - 2026-12-20
+
+### Added
+
+- Include the Editorial Markdown icon in all three distribution archives.
+
+### Changed
+
+- Pin Composer to 2.11.4 for release builds.
+
 ## 0.4.1 - 2026-12-20
 
 ### Fixed

@@ -13,6 +13,16 @@ unzip -q "$out"/editorial_markdown-*[0-9].zip -d "$work/operator"
 unzip -q "$out"/editorial_markdown-*-dashboard.zip -d "$work/dashboard"
 test "$(ls -A "$work/dashboard")" = editorial_markdown
 diff -qr --exclude=runtime --exclude=LICENSE editorial_markdown "$work/dashboard/editorial_markdown"
+for profile in dev operator dashboard; do
+  icon="$work/$profile/editorial_markdown/icon.png"
+  cmp editorial_markdown/icon.png "$icon"
+  php -r '
+    $image = imagecreatefrompng($argv[1]);
+    if (!$image || imagesx($image) !== 194 || imagesy($image) !== 194) {
+        exit(1);
+    }
+  ' "$icon"
+done
 test ! -e "$work/dev/dependencies/vendor"
 diff -qr --exclude=vendor "$work/dev" "$work/operator"
 diff -qr editorial_markdown "$work/operator/editorial_markdown"

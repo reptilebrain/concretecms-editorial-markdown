@@ -10,9 +10,10 @@ from pathlib import Path
 
 HANDLE = 'editorial_markdown'
 ROOT = Path(__file__).resolve().parents[1]
+COMPOSER_VERSION = '2.11.4'
 FILES = [f'{HANDLE}/{folder}/dashboard/system/automation/editorial_markdown.php'
          for folder in ('controllers/single_page', 'single_pages')] + [f'{HANDLE}/js/editorial-markdown.js', 'README.md', 'LICENSE', 'composer.json', 'SECURITY.md', 'CHANGELOG.md', 'dependencies/composer.json', 'dependencies/composer.lock',
-         'docs/images/dashboard.png', 'docs/images/export.png', 'docs/images/options.png',
+         f'{HANDLE}/icon.png', 'docs/images/dashboard.png', 'docs/images/export.png', 'docs/images/options.png',
          'examples/verify-catalog.php', 'examples/configure.php', 'examples/warm-index.php', f'{HANDLE}/controller.php', f'{HANDLE}/cli/verifyCatalog.php']
 
 
@@ -44,6 +45,9 @@ def bundle(tree, target):
 
 
 def build(tree, output):
+    version_info = subprocess.check_output(['composer', '--no-ansi', '--version'], text=True)
+    if version_info.split()[:3] != ['Composer', 'version', COMPOSER_VERSION]:
+        raise SystemExit(f'Release builds require Composer {COMPOSER_VERSION} on PATH.')
     commit = git('rev-parse', 'HEAD').decode().strip()
     docs = git('ls-tree', '-r', '--name-only', commit, '--', 'docs').decode().splitlines()
     paths = git('ls-tree', '-r', '--name-only', commit, '--', HANDLE).decode().splitlines()

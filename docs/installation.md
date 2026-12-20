@@ -32,10 +32,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.4.1"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.4.2"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.4.1"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.4.2"}
 }
 ```
 
