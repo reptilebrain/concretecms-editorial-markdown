@@ -1,3 +1,5 @@
+![Editorial Markdown for Concrete CMS](docs/images/cover.png)
+
 # Editorial Markdown for Concrete CMS
 
 **Publish once. Serve humans HTML. Serve agents Markdown.**
