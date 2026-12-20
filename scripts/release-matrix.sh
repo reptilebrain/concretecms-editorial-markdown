@@ -50,6 +50,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 python3 scripts/build-release.py "$work/dist"
 (cd "$work/dist" && sha256sum -c SHA256SUMS)
+python3 scripts/check-release-images.py "$work/dist"/*-dev.zip "$work/dist"/editorial_markdown-*[0-9].zip
 unzip -q "$work"/dist/editorial_markdown-*[0-9].zip -d "$work/bundle"
 unzip -q "$work"/dist/*-dashboard.zip -d "$work/dashboard"
 bash scripts/check-core-output.sh "$work/bundle" | tee "$work/output"

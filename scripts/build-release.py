@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPOSER_VERSION = '2.11.4'
 FILES = [f'{HANDLE}/{folder}/dashboard/system/automation/editorial_markdown.php'
          for folder in ('controllers/single_page', 'single_pages')] + [f'{HANDLE}/js/editorial-markdown.js', 'README.md', 'LICENSE', 'composer.json', 'SECURITY.md', 'CHANGELOG.md', 'dependencies/composer.json', 'dependencies/composer.lock',
-         f'{HANDLE}/icon.png', 'docs/images/dashboard.png', 'docs/images/export.png', 'docs/images/options.png',
+         f'{HANDLE}/icon.png', 'docs/images/cover.png', 'docs/images/dashboard.png', 'docs/images/export.png', 'docs/images/options.png',
          'examples/verify-catalog.php', 'examples/configure.php', 'examples/warm-index.php', f'{HANDLE}/controller.php', f'{HANDLE}/cli/verifyCatalog.php']
 
 
