@@ -1,0 +1,391 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Concrete\Package\EditorialMarkdown\Src;
+
+use Concrete\Core\Area\Area;
+use Concrete\Core\Block\Block;
+use Concrete\Core\Block\View\BlockViewTemplate;
+use Concrete\Core\Database\Connection\Connection;
+use Concrete\Core\Page\Page;
+use Concrete\Core\Page\PageList;
+use Concrete\Core\Page\Sitemap\PageListGenerator;
+use Concrete\Core\Permission\Checker;
+use Concrete\Core\Routing\RouterInterface;
+use Concrete\Core\User\User;
+use Concrete\Core\User\UserInfoRepository;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
+use Symfony\Component\Routing\RequestContext;
+
+defined('C5_EXECUTE') or die('Access Denied.');
+
+final class ArticleSource
+{
+    public const SELECTION_ATTRIBUTE = 'editorial_markdown_export';
+    private const INCLUDE = 'Inkludera';
+    private const EXCLUDE = 'Exkludera';
+    public const SELECTION_OPTIONS = ['Automatisk', self::INCLUDE, self::EXCLUDE];
+
+    private bool $scanning = false;
+    private ?array $checkedIndex = null;
+
+    private array $catalogPaths = [];
+
+    // One bounded window. Never publish from this reader.
+    public function forScan(array $ids = []): self
+    {
+        $reader = clone $this;
+        $reader->scanning = true;
+        $reader->checkedIndex = null;
+        $reader->catalogPaths = [];
+        if ($ids) {
+            if (count($ids) > 50) {
+                throw new \InvalidArgumentException('Catalog window exceeded');
+            }
+            // Only unique canonical paths with no CMS-owned Markdown route qualify.
+            // Compare across trees, as Concrete does in its unscoped getByPath lookup.
+            $reader->catalogPaths = app(Connection::class)->fetchAllKeyValue(
+                "SELECT p.cPath, p.cID FROM PagePaths p
+                 WHERE p.cID IN (?) AND p.ppIsCanonical = 1 AND p.cPath <> ''
+                   AND NOT EXISTS (SELECT 1 FROM PagePaths a WHERE a.cPath = p.cPath AND a.cID <> p.cID)
+                   AND NOT EXISTS (SELECT 1 FROM PagePaths m WHERE m.cPath = CONCAT(p.cPath, '.md'))",
+                [$ids],
+                [Connection::PARAM_INT_ARRAY],
+            );
+        }
+        return $reader;
+    }
+
+    public function settings(): array
+    {
+        $settings = (array) app('config/database')->get('editorial_markdown::pilot', []);
+        return self::normalizeSettings($settings);
+    }
+
+    public static function normalizeSettings(array $settings): array
+    {
+        if (!empty($settings['retain_original_pilot'])) {
+            $settings['legacy_pilot_path'] = $settings['article_path'] ?? null;
+        }
+        return $settings;
+    }
+
+    public function inventory(array $settings): array
+    {
+        if (empty($settings['use_sitemap'])) {
+            $export = $this->exportPath($settings['article_path']);
+            $this->checkIndexPath($export, $settings);
+            return [$export => $settings];
+        }
+        if (!app('config')->get('concrete.seo.url_rewriting')) {
+            throw new \RuntimeException('Enable Pretty URLs in Concrete before exporting.');
+        }
+        $pages = new PageList();
+        $pages->filterBySite(app('site')->getDefault());
+        $inventory = [];
+        foreach ($pages->getResults() as $page) {
+            $path = $page->getCollectionPath() ?: '/';
+            $selection = ['article_path' => $path] + $settings;
+            if (!$this->isSelected($page, $selection)) {
+                continue;
+            }
+            $export = $this->exportPath($path);
+            $this->checkIndexPath($export, $settings);
+            if ($export === '/index.md' && $path !== '/') {
+                throw new ExportCollision('The Markdown path /index.md is reserved for the home page.');
+            }
+            $inventory[$export] = $selection;
+        }
+        ksort($inventory, SORT_STRING);
+        return $inventory;
+    }
+
+    public function exportSettings(string $export, array $settings): ?array
+    {
+        if (empty($settings['use_sitemap'])) {
+            return $this->exportPath($settings['article_path']) === $export ? $settings : null;
+        }
+        if (!str_ends_with($export, '.md')) {
+            return null;
+        }
+        return ['article_path' => $export === '/index.md' ? '/' : substr($export, 0, -3)] + $settings;
+    }
+
+    private function exportPath(string $path): string
+    {
+        return $path === '/' ? '/index.md' : $path . '.md';
+    }
+
+    private function checkIndexPath(string $export, array $settings): void
+    {
+        if ($export === $settings['index_path']) {
+            throw new ExportCollision('The index and a page export share this path: ' . $export);
+        }
+    }
+
+    private function isSelected(Page $page, array $settings): bool
+    {
+        $mode = (string) $page->getAttribute(self::SELECTION_ATTRIBUTE);
+        if ($mode === self::EXCLUDE) {
+            return false;
+        }
+        return $mode === self::INCLUDE || empty($settings['use_sitemap'])
+            || ($mode === '' && !empty($settings['retain_original_pilot'])
+                && $settings['article_path'] === ($settings['legacy_pilot_path'] ?? null))
+            || app(PageListGenerator::class)->canIncludePageInSitemap($page);
+    }
+
+    /** @return array|null Null means this article is no longer eligible. */
+    public function read(?array $settings = null, bool $discovery = false): ?array
+    {
+        $settings ??= $this->settings();
+        if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
+            throw new \RuntimeException('Export requires an enabled pilot and an anonymous context.');
+        }
+        if (app('config')->get('concrete.maintenance_mode')) {
+            return null;
+        }
+        $sitemap = !empty($settings['use_sitemap']);
+        $path = $settings['article_path'];
+        if (!$sitemap) {
+            $page = Page::getByID((int) $settings['page_id'], 'ACTIVE');
+        } elseif ($path === '/') {
+            $page = Page::getByID(app('site')->getDefault()->getSiteHomePageID(), 'ACTIVE');
+        } elseif (isset($this->catalogPaths[$path])) {
+            $page = Page::getByID((int) $this->catalogPaths[$path], 'ACTIVE');
+        } else {
+            $page = Page::getByPath($path, 'ACTIVE');
+        }
+        if (!$page || $page->isError() || !$page->isActive() || $page->isAliasPageOrExternalLink()
+            || $page->isSystemPage() || $page->isMasterCollection() || $page->isInTrash()
+            || $page->getSite()?->getSiteID() !== app('site')->getDefault()->getSiteID()
+            || (!$sitemap && ($page->isGeneratedCollection() || $page->getCollectionTypeHandle() !== $settings['page_type']))) {
+            return null;
+        }
+        if ($discovery && $page->getAttribute('exclude_search_index')) {
+            return null;
+        }
+        $rights = new Checker($page);
+        $version = $page->getVersionObject();
+        if (!$rights->canViewPage() || $rights->canViewPageVersions() || $rights->canEditPageContents()
+            || $rights->canEditPageProperties() || !$version || !$version->isApprovedNow() || !$this->isSelected($page, $settings)) {
+            return null;
+        }
+        if (($page->getCollectionPath() ?: '/') !== $path) {
+            return null;
+        }
+        $site = $page->getSite();
+        $base = rtrim((string) $site->getSiteCanonicalURL(), '/');
+        if (!preg_match('~^https?://[^/]+$~D', $base)) {
+            throw new \RuntimeException('Expected an explicit canonical site origin.');
+        }
+        $export = $this->exportPath($path);
+        $direct = ($settings['delivery'] ?? '') === 'direct';
+        $this->checkCollision($export, $base);
+        if (!$direct && ($settings['text_index'] ?? true)) {
+            $this->checkIndexPath($export, $settings);
+            $this->checkIndexCollision($settings['index_path'], $base);
+        }
+        $url = $base . ($direct && $path !== '/' && !app('config')->get('concrete.seo.url_rewriting') ? '/index.php' : '') . $path;
+        $parser = new EditorialHtml($url, $base, $settings['public_image_attributes'] ?? []);
+        $inputs = [];
+        $adapterHashes = [];
+        $author = $this->configuredAuthor($page, $settings);
+        $areas = $settings['area_profiles'][$path]
+            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
+            ?? $settings['areas'];
+        foreach ($areas as $handle) {
+            $area = Area::get($page, $handle);
+            if (!$area) {
+                continue;
+            }
+            if (!$this->readArea($page, $area, $settings, $parser, $inputs, $adapterHashes, $author, 0)) {
+                return null;
+            }
+        }
+        if (!$inputs && !in_array($path, $settings['metadata_only_paths'] ?? [], true)) {
+            return null;
+        }
+        $data = [
+            'id' => $page->getCollectionID(),
+            'version' => $page->getVersionID(),
+            'url' => $url,
+            'title' => $page->getCollectionName(),
+            'summary' => (string) $page->getCollectionDescription(),
+            'site' => $site->getSiteName(),
+            'language' => str_replace('_', '-', $page->getSiteTreeObject()->getLocale()->getLocale()),
+            'date' => $page->getCollectionDatePublicObject()->format('Y-m-d'),
+            'author' => $author,
+            'blocks' => $inputs,
+            'files' => $parser->files(),
+        ];
+        $fingerprint = hash('sha256', serialize([$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
+            hash_file('sha256', __DIR__ . '/EditorialHtml.php'), hash_file('sha256', __DIR__ . '/ExportStore.php'),
+            hash_file('sha256', $settings['dependency_lock'])]));
+        return $data + ['fingerprint' => $fingerprint];
+    }
+
+    private function readArea(Page $page, Area $area, array $settings, EditorialHtml $parser, array &$inputs, array &$adapterHashes, string &$author, int $depth): bool
+    {
+        if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
+            return false;
+        }
+        foreach ($area->getAreaBlocksArray($page) as $block) {
+            $block->setBlockAreaObject($area);
+            if (!(new Checker($block))->canViewBlock()) {
+                return false;
+            }
+            $type = $block->getBlockTypeHandle();
+            if ($type === 'page_title' && $author === '') {
+                $author = $this->publicByline($page, $block);
+            }
+            if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+                continue;
+            }
+            $controller = $this->controllerFor($block, $type, $area);
+            if ($type === 'core_container' || $type === 'core_area_layout') {
+                $handles = [];
+                if ($type === 'core_container') {
+                    $instance = $controller->getContainerInstanceObject();
+                    if (!$instance) {
+                        throw new \RuntimeException('Expected an existing container.');
+                    }
+                    foreach ($instance->getInstanceAreas() as $instanceArea) {
+                        $handles[] = $instance->getContainerInstanceID() . ' : ' . $instanceArea->getContainerAreaName();
+                    }
+                } else {
+                    $layout = $controller->getAreaLayoutObject();
+                    if (!$layout) {
+                        throw new \RuntimeException('Expected an existing area layout.');
+                    }
+                    foreach ($layout->getAreaLayoutColumns() as $column) {
+                        $handles[] = (string) $column->getAreaLayoutColumnDisplayID();
+                    }
+                }
+                foreach ($handles as $handle) {
+                    $child = Area::get($page, $area->getAreaHandle() . ' : ' . $handle);
+                    if ($child && !$this->readArea($page, $child, $settings, $parser, $inputs, $adapterHashes, $author, $depth + 1)) {
+                        return false;
+                    }
+                }
+                continue;
+            }
+            if ($type === 'content') {
+                $html = $parser->content((string) $controller->content);
+            } elseif ($type === 'image') {
+                $html = $parser->imageBlock($controller);
+            } else {
+                $class = $settings['block_converters'][$type] ?? null;
+                if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
+                    require_once $settings['adapter_autoload'];
+                }
+                if (!$class || !is_subclass_of($class, BlockConverter::class)) {
+                    throw new \RuntimeException('Unsupported editorial block: ' . $type);
+                }
+                $html = app($class)->convert($block, $parser);
+                $adapterHashes[$type] = hash_file('sha256', (new \ReflectionClass($class))->getFileName());
+            }
+            if ($html !== '') {
+                $inputs[] = [$block->getBlockID(), $type, $html];
+            }
+        }
+        return true;
+    }
+
+    private function controllerFor(Block $block, string $type, Area $area): object
+    {
+        // Block::getByID already constructed these core controllers for this exact placement.
+        $instance = $block->instance ?? null;
+        if ($this->scanning && is_object($instance) && $instance::class === match ($type) {
+            'content' => \Concrete\Block\Content\Controller::class,
+            'image' => \Concrete\Block\Image\Controller::class,
+            default => null,
+        } && $instance->getBlockObject() === $block) {
+            $instance->setAreaObject($area);
+            return $instance;
+        }
+        return $block->getController();
+    }
+
+    private function configuredAuthor(Page $page, array $settings): string
+    {
+        $author = empty($settings['public_author_attribute']) ? ''
+            : trim((string) $page->getAttribute($settings['public_author_attribute']));
+        $types = $settings['public_author_page_types'] ?? [];
+        if ($author === '' && is_array($types) && in_array($page->getCollectionTypeHandle(), $types, true)) {
+            return $this->pageAuthor($page);
+        }
+        return $author;
+    }
+
+    private function publicByline(Page $page, Block $block): string
+    {
+        if (basename((string) $block->getBlockFilename()) !== 'byline.php') {
+            return '';
+        }
+        $template = (new BlockViewTemplate($block))->getTemplate();
+        $relativePath = '/blocks/page_title/templates/byline.php';
+        $publicTemplates = [
+            DIR_BASE_CORE . $relativePath,
+            DIR_BASE_CORE . '/themes/atomik' . $relativePath,
+        ];
+        $resolved = $template ? realpath($template) : false;
+        if (!$resolved || !in_array($resolved, array_map('realpath', $publicTemplates), true)) {
+            return '';
+        }
+        return $this->pageAuthor($page);
+    }
+
+    private function pageAuthor(Page $page): string
+    {
+        $user = app(UserInfoRepository::class)->getByID($page->getCollectionUserID());
+        return trim((string) $user?->getUserDisplayName());
+    }
+
+    private function checkIndexCollision(string $path, string $origin): void
+    {
+        // Only reuse a successful CMS and router lookup within this scan window.
+        if ($this->scanning && $this->checkedIndex === [$path, $origin]) {
+            $this->checkFilesystem($path);
+            return;
+        }
+        $this->checkCollision($path, $origin);
+        if ($this->scanning) {
+            $this->checkedIndex = [$path, $origin];
+        }
+    }
+
+    private function checkFilesystem(string $path): void
+    {
+        if (file_exists(DIR_BASE . $path) || is_link(DIR_BASE . $path)) {
+            throw new ExportCollision('Export path collision: ' . $path);
+        }
+    }
+
+    public function checkCollision(string $path, string $origin): void
+    {
+        if (!preg_match('~^/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:txt|md)$~D', $path)) {
+            throw new \RuntimeException('Invalid configured export path.');
+        }
+        $this->checkRouteCollision($path, $origin);
+    }
+
+    public function checkRouteCollision(string $path, string $origin): void
+    {
+        $this->checkFilesystem($path);
+        $checked = str_ends_with($path, '.md') && isset($this->catalogPaths[substr($path, 0, -3)]);
+        if (!$checked && !Page::getByPath($path)->isError()) {
+            throw new ExportCollision('Export path collision: ' . $path);
+        }
+        $context = new RequestContext();
+        $context->setHost((string) parse_url($origin, PHP_URL_HOST));
+        $context->setScheme((string) parse_url($origin, PHP_URL_SCHEME));
+        try {
+            app(RouterInterface::class)->getRouteByPath($path, $context);
+        } catch (ResourceNotFoundException) {
+            return;
+        }
+        throw new ExportCollision('Existing route at export path: ' . $path);
+    }
+}

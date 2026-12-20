@@ -1,0 +1,110 @@
+name: PHP checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring
+          tools: composer:v2
+          coverage: none
+      - name: Check PHP syntax
+        run: find editorial_markdown examples tests -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -l
+      - name: Install locked dependencies
+        run: composer install --working-dir=dependencies --prefer-dist --no-interaction --no-plugins --no-scripts
+      - name: Run editorial output regressions
+        run: php tests/editorial-output.php
+
+  style:
+    name: PHP coding style (PER-CS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          tools: php-cs-fixer:3.95.33
+          coverage: none
+      - name: Check package, examples and tests
+        run: |
+          for dir in editorial_markdown examples tests; do
+            php-cs-fixer fix --dry-run --diff --using-cache=no --rules=@PER-CS "$dir"
+          done
+
+  index-integration:
+    permissions:
+      contents: read
+    name: ZIP, Composer and Markdown index integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, simplexml, zip
+          tools: composer:v2
+          coverage: none
+      - name: Audit dependencies and test ZIP and Composer installations
+        run: bash scripts/test-release.sh dist
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [php, style, index-integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, simplexml, zip
+          tools: composer:v2
+          coverage: none
+      - name: Require current server compatibility results
+        run: bash scripts/release-matrix.sh --check
+      - name: Test the exact files to attach
+        run: bash scripts/test-release.sh dist
+      - name: Create a new draft without replacing an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=$(basename dist/editorial_markdown-*[0-9].zip)
+          version=${file#editorial_markdown-}
+          version=${version%.zip}
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq "v$version" <<< "$existing"; then
+            echo "Release v$version already exists. Review it manually." >&2
+            exit 1
+          fi
+          gh release create "v$version" --draft --target "$GITHUB_SHA" --generate-notes \
+            --title "Editorial Markdown v$version" dist/*.zip dist/SHA256SUMS

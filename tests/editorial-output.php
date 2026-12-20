@@ -1,0 +1,298 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Concrete\Core\Entity\File {
+    final class Version
+    {
+        public function getTitle(): string
+        {
+            return 'Approved image title';
+        }
+        public function getDescription(): string
+        {
+            return 'Approved image description.';
+        }
+        public function getFileID(): int
+        {
+            return 12;
+        }
+        public function getURL(): string
+        {
+            return '/application/files/demo/original.jpg';
+        }
+        public function isApproved(): bool
+        {
+            return true;
+        }
+        public function getFileVersionID(): int
+        {
+            return 3;
+        }
+        public function getFileName(): string
+        {
+            return 'original.jpg';
+        }
+        public function getSize(): int
+        {
+            return 100;
+        }
+
+        public function getAttribute(string $handle): ?string
+        {
+            return match ($handle) {
+                'editorial_creator' => 'Image Creator',
+                'caption_alt' => 'Stored fallback alternative text.',
+                default => null,
+            };
+        }
+    }
+}
+
+namespace Concrete\Core\File {
+    final class File
+    {
+        public static function getByID(int $id): ?self
+        {
+            return $id === 12 ? new self() : null;
+        }
+
+        public function getApprovedVersion(): \Concrete\Core\Entity\File\Version
+        {
+            return new \Concrete\Core\Entity\File\Version();
+        }
+    }
+}
+
+namespace Concrete\Core\Permission {
+    final class Checker
+    {
+        public static int $checks = 0;
+        public static bool $allowed = true;
+
+        public function __construct(\Concrete\Core\File\File $file) {}
+        public function canViewFile(): bool
+        {
+            ++self::$checks;
+            return self::$allowed;
+        }
+    }
+}
+
+namespace Concrete\Core\Block {
+    final class Block
+    {
+        public function __construct(public readonly string $template) {}
+        public function getBlockFilename(): string
+        {
+            return 'byline.php';
+        }
+    }
+}
+
+namespace Concrete\Core\Block\View {
+    final class BlockViewTemplate
+    {
+        public function __construct(private readonly \Concrete\Core\Block\Block $block) {}
+        public function getTemplate(): string
+        {
+            return $this->block->template;
+        }
+    }
+}
+
+namespace Concrete\Core\Page {
+    final class Page
+    {
+        public function __construct(private string $attribute = '', private int $owner = 7) {}
+        public function getCollectionTypeHandle(): string
+        {
+            return 'article';
+        }
+        public function getAttribute(string $handle): string
+        {
+            return $handle === 'writer' ? $this->attribute : '';
+        }
+        public function getCollectionUserID(): int
+        {
+            return $this->owner;
+        }
+    }
+}
+
+namespace Concrete\Core\User {
+    final class UserInfoRepository
+    {
+        public function getByID(int $id): ?object
+        {
+            return $id === 7 ? new class {
+                public function getUserDisplayName(): string
+                {
+                    return 'Published Article Author';
+                }
+            } : null;
+        }
+    }
+}
+
+namespace {
+    use Concrete\Core\Block\Block;
+    use Concrete\Core\Page\Page;
+    use Concrete\Core\Permission\Checker;
+    use Concrete\Core\User\UserInfoRepository;
+    use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
+    use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
+    use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
+    use Concrete\Package\EditorialMarkdown\Src\ExportReader;
+
+    if ($argc > 2) {
+        fwrite(STDERR, "Usage: php tests/editorial-output.php [/path/to/Concrete/vendor/autoload.php]\n");
+        exit(2);
+    }
+
+    define('C5_EXECUTE', true);
+    $autoload = dirname(__DIR__) . '/dependencies/vendor/autoload.php';
+    require_once $argv[1] ?? $autoload;
+    require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
+
+    require dirname(__DIR__) . '/editorial_markdown/src/ExportReader.php';
+    foreach ([null, '', '/'] as $root) {
+        assertEditorialOutput(ExportReader::canonicalPath($root, 42, 42) === '/', 'Missing home export');
+        assertEditorialOutput(ExportReader::canonicalPath($root, 7, 42) === null, 'Unexpected root alias');
+    }
+    assertEditorialOutput(ExportReader::canonicalPath('/post', 7, 42) === '/post', 'Unexpected path change');
+
+    function h(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    function assertEditorialOutput(bool $condition, string $message): void
+    {
+        if (!$condition) {
+            throw new \RuntimeException($message);
+        }
+    }
+
+    function app(string $class): UserInfoRepository
+    {
+        if ($class !== UserInfoRepository::class) {
+            throw new \RuntimeException('Unexpected fixture dependency.');
+        }
+        return new UserInfoRepository();
+    }
+
+    $core = $argc === 2 ? realpath(dirname($argv[1], 2) . '/public/concrete') : __DIR__ . '/fixtures/concrete';
+    assertEditorialOutput($core !== false, 'The supplied autoloader must belong to a Concrete Composer project.');
+    define('DIR_BASE_CORE', $core);
+    $source = new ArticleSource();
+    $byline = new \ReflectionMethod($source, 'publicByline');
+    $author = $byline->invoke($source, new Page(), new Block($core . '/blocks/page_title/templates/byline.php'));
+    assertEditorialOutput($author === 'Published Article Author', 'The public Concrete byline was not used.');
+    assertEditorialOutput($byline->invoke($source, new Page(), new Block(__FILE__)) === '', 'An overridden template must not expose the owner name.');
+
+    $atomik = new Block($core . '/themes/atomik/blocks/page_title/templates/byline.php');
+    assertEditorialOutput($byline->invoke($source, new Page(), $atomik) === $author, 'The public Atomik byline was not used.');
+    assertEditorialOutput($byline->invoke($source, new Page(), new Block('/missing/byline.php')) === '', 'An unresolved template exposed the owner.');
+    $configured = new \ReflectionMethod($source, 'configuredAuthor');
+    $settings = ['public_author_attribute' => 'writer', 'public_author_page_types' => ['article']];
+    assertEditorialOutput($configured->invoke($source, new Page(' Guest Writer '), $settings) === 'Guest Writer', 'Attribute must take precedence.');
+    assertEditorialOutput($configured->invoke($source, new Page(), $settings) === $author, 'Explicit page type opt-in was ignored.');
+    assertEditorialOutput($configured->invoke($source, new Page('', 0), $settings) === '', 'A missing owner supplied a name.');
+    foreach ([[], ['other'], [true], 'article'] as $types) {
+        assertEditorialOutput($configured->invoke($source, new Page(), ['public_author_page_types' => $types]) === '', 'Unlisted page type exposed the owner.');
+    }
+    assertEditorialOutput($configured->invoke($source, new Page(), []) === '', 'Owner was exposed by default.');
+
+    $sourceUrl = 'https://example.test/blog/sample';
+    $html = new EditorialHtml($sourceUrl, 'https://example.test', ['creator' => 'editorial_creator']);
+    $alt = str_repeat('This is the original editorial alternative text. ', 5) . 'The complete ending.';
+    $image = $html->imageFigure(12, [
+        'alt' => $alt,
+        'copyright' => '© Image Rights Holder',
+        'license' => 'All rights reserved. Contact the rights holder.',
+    ]);
+    assertEditorialOutput(Checker::$checks === 1, 'Expected one authorization per image.');
+    $html->imageFigure(12, [], '{CCM:FID_DL_12}');
+    assertEditorialOutput(Checker::$checks === 3, 'A download link must receive a separate check.');
+    Checker::$allowed = false;
+    try {
+        $html->imageFigure(12);
+        throw new RuntimeException('An earlier figure authorized a later one.');
+    } catch (EditorialFileUnavailable) {
+        assertEditorialOutput(Checker::$checks === 4, 'Missing live permission check.');
+    } finally {
+        Checker::$allowed = true;
+    }
+    $htmlBlock = $html->content(
+        '<h2><strong>Whole heading</strong></h2><h2>Partial <strong>emphasis</strong></h2>'
+        . '<h3><b><em>Nested emphasis</em></b></h3>'
+        . '<p><a href="All rights reserved. Reproduction requires permission.">Copyright notice</a></p>'
+        . '<p><a href="../reference">Relative link</a></p>',
+    );
+
+    $data = [
+        'title' => 'Article title',
+        'url' => $sourceUrl,
+        'language' => 'en-US',
+        'date' => '2026-12-14',
+        'author' => $author,
+        'blocks' => [[1, 'content', $htmlBlock], [2, 'image', $image]],
+    ];
+    $markdown = EditorialHtml::markdown($data, $autoload);
+    assertEditorialOutput($markdown === EditorialHtml::markdown($data, $autoload), 'The output must be deterministic.');
+    assertEditorialOutput(str_contains($markdown, "## Whole heading\n"), 'Redundant heading bold was retained.');
+    assertEditorialOutput(str_contains($markdown, '## Partial **emphasis**'), 'Partial heading emphasis was removed.');
+    assertEditorialOutput(str_contains($markdown, '### *Nested emphasis*'), 'Nested emphasis was removed.');
+    assertEditorialOutput(str_contains($markdown, "![{$alt}](https://example.test/application/files/demo/original.jpg)"), 'The complete alt text was not retained.');
+    assertEditorialOutput(str_contains($markdown, 'Approved image title') && str_contains($markdown, 'Approved image description.'), 'Approved image metadata is missing.');
+    assertEditorialOutput(str_contains($markdown, 'By Published Article Author') && str_contains($markdown, 'Image credit: Image Creator'), 'Article and image attribution were not kept separate.');
+    assertEditorialOutput(str_contains($markdown, 'Copyright: © Image Rights Holder') && str_contains($markdown, 'License: All rights reserved. Contact the rights holder.'), 'Rights text is missing.');
+    assertEditorialOutput(str_contains($markdown, 'Copyright notice') && !str_contains($markdown, '[Copyright notice]') && !str_contains($markdown, 'All%20rights'), 'Copyright prose became a URL.');
+    assertEditorialOutput(str_contains($markdown, '[Relative link](https://example.test/reference)'), 'A valid relative URL was lost.');
+
+    $linkedSections = $data;
+    $linkedSections['blocks'] = [
+        [1, 'content', $html->content('<h1 id="article">Article title</h1><h2><a id="notes" name="notes"></a>Notes</h2>'
+            . '<ol><li id="source-1">First source</li></ol><p><a href="#notes">Go to notes</a></p>')],
+        [2, 'content', $html->content('<a name="notes"></a><p><a id="reference" name="legacy-reference" href="/reference">Reference</a></p>')],
+    ];
+    $sections = EditorialHtml::markdown($linkedSections, $autoload);
+    assertEditorialOutput(substr_count($sections, 'id="notes"') === 1 && !str_contains($sections, 'name="notes"'), 'A section anchor was duplicated.');
+    assertEditorialOutput(str_contains($sections, "<a id=\"notes\"></a>\n\n## Notes"), 'An anchor interrupted its Markdown heading.');
+    assertEditorialOutput(substr_count($sections, 'Article title') === 1 && str_contains($sections, '<a id="article"></a>'), 'Removing the duplicate title lost its anchor.');
+    assertEditorialOutput(preg_match('/^1\.\s+<a id="source-1"><\/a>\s+First source/m', $sections) === 1, 'An anchor broke a numbered list item.');
+    assertEditorialOutput(str_contains($sections, '[Go to notes](https://example.test/blog/sample#notes)'), 'A fragment link was lost.');
+    assertEditorialOutput(str_contains($sections, '<a id="reference"></a>') && str_contains($sections, '<a id="legacy-reference"></a>')
+        && str_contains($sections, '[Reference](https://example.test/reference)'), 'Distinct targets or visible link content were lost.');
+
+    $linkedSections['blocks'] = [
+        [1, 'content', $html->content('<h2><a name="foo/bar"></a>Guide</h2><p><a href="#foo/bar">Read</a></p>'
+            . '<a id="foo/bar"></a><a id="part&amp;one"></a><a id="bad id"></a>')],
+    ];
+    $sections = EditorialHtml::markdown($linkedSections, $autoload);
+    assertEditorialOutput(substr_count($sections, 'id="foo/bar"') === 1 && str_contains($sections, '[Read](https://example.test/blog/sample#foo/bar)'), 'A fragment containing a slash lost its target.');
+    assertEditorialOutput(str_contains($sections, 'id="part&amp;one"') && !str_contains($sections, 'bad id'), 'Anchor escaping or whitespace validation failed.');
+
+    try {
+        $html->imageFigure(99);
+        throw new RuntimeException('An unavailable file was accepted.');
+    } catch (EditorialFileUnavailable $exception) {
+        assertEditorialOutput($exception instanceof RuntimeException, 'File errors must remain runtime exceptions.');
+    }
+
+    $licensed = $html->imageFigure(12, ['license' => '/licensing']);
+    assertEditorialOutput(str_contains($licensed, '<a href="https://example.test/licensing">License terms</a>'), 'A valid license link was lost.');
+    $fallback = $html->imageFigure(12, [], '', ['alt' => ['missing_alt', 'caption_alt']]);
+    assertEditorialOutput(str_contains($fallback, 'alt="Stored fallback alternative text."'), 'An approved alt-text fallback was lost.');
+
+    $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
+    assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
+    $inline = $html->content('<concrete-picture fID="12" alt="Editorial alt" title="Editorial title" />');
+    assertEditorialOutput(str_contains($inline, 'alt="Editorial alt" title="Editorial title"'), 'Inline picture metadata was lost.');
+    $data['author'] = '';
+    assertEditorialOutput(!preg_match('/^By /m', EditorialHtml::markdown($data, $autoload)), 'Image credit was used as the article author.');
+    echo "Editorial output regressions passed.\n";
+}

@@ -1,0 +1,139 @@
+# Configuration
+
+## Dashboard
+
+Open **Dashboard → System & Settings → Automation → Editorial Markdown** as the Concrete superuser. Delivery starts disabled. New [Dashboard ZIP](installation.md#dashboard-installation) installations convert the Main area on demand. Page title and form blocks are skipped. Configure the canonical origin and enable delivery. Use the front controller link shown on the settings page for sites without Pretty URLs.
+
+### Reading the Dashboard
+
+- **Overview** shows the saved choices and server checks. A selected format may still need a successful export.
+- **Publishing** lets you pause all formats or choose any combination. Save with all three formats unchecked to stop publication.
+- **Content updates** controls when the selected formats are prepared.
+- **Server information** reports available visitor access checks. The heading changes to **Advanced settings** when you can choose a verifier or adjust saved index checks.
+- **Your links** shows the configured addresses. Test them in a private window. The home page needs supported public content. Copy the optional entry to an existing `llms.txt` yourself.
+- **Diagnostics** contains checks, export history, rebuild controls and pending updates where applicable.
+
+### Choosing what to publish
+
+| Markdown pages | Website content index | What visitors get |
+| --- | --- | --- |
+| On | On | Markdown pages and a text list linking to them |
+| On | Off | Markdown pages without a text list |
+| Off | On | A text list linking to original HTML pages |
+| Off | Off | Only the optional JSON list, if selected |
+
+**Page list for apps (JSON)** works independently. Each result includes a title and an HTML URL. With Markdown pages enabled, it also includes a `markdown` URL. Turning off pages disables automatic HTML discovery and skips Markdown conversion for the lists. Guest checks, content eligibility and file checks still apply. The private export can contain metadata for validation. No public metadata object is served as a document.
+
+Direct delivery offers a [paginated text list](#direct-discovery). Follow the next link in the text or the HTTP Link header. The home page document uses `index.md`. Both front controller lists require PHP Sodium and use separate cursor scopes. Stored profiles retain their chosen text path. Selecting JSON on a scheduled profile enables the front controller list. Incremental profiles use their configured discovery routes if provisioned. Save and regenerate stored exports after upgrading or changing the formats. Existing installations retain their previous public routes until configured.
+
+### Choosing a delivery mode
+
+Open **Content updates** to see which modes this host can run. Unavailable choices remain visible with a reason and a suggested fix. Reload the page after correcting the host configuration. These checks run in the administrator Dashboard. They do not start an export, create storage, change the selected mode or run on public traffic.
+
+- All modes need a canonical site URL and readable converter dependencies.
+- **When requested** works when web PHP cannot start processes and the host has no private pool.
+- **On a schedule** also needs Pretty URLs and private writable storage. If no directory is configured, Dashboard checks whether it can create one beside the web root. The host can run an external CLI scheduler even if the web process cannot start PHP CLI. Confirm that schedule separately.
+- **Update changed pages only** adds a live guest verification requirement. Dashboard checks the CLI process functions and executable before probing CLI. It probes PHP-FPM only when a private pool has been configured. A working verifier does not prove that the incremental worker or index job is scheduled.
+
+If the saved verifier fails, Dashboard flags the installation and keeps the saved selection visible. Restore that verifier, explicitly select a verified replacement, or pause delivery by clearing **Publish the selected formats** and saving. The server rechecks the requested mode and verifier when enabling delivery.
+
+| Mode | Public documents | Index | Extra verification |
+| --- | --- | --- | --- |
+| On demand | Generated on each guest request | Optional text and JSON lists | A second read in the current request |
+| Scheduled export | Validated private generation | Optional text and JSON lists | Live checks in the web process |
+| Incremental export | Individual private objects | Optional text and JSON lists | Independent guest via PHP CLI or a dedicated PHP-FPM pool |
+
+Choose **Content updates → Update method** and save. This applies to site-wide profiles. Legacy single-article profiles keep their current mode. On demand needs no server changes. The other modes require Pretty URLs, writable private storage and scheduled tasks. Switching profiles can invalidate exports immediately. Plan the switch during a maintenance window, keep the old profile and storage for rollback, and verify as a signed-out guest.
+
+For incremental delivery, provision the [worker](installation.md#incremental-queue) first. Schedule the incremental task. Schedule the ordinary export too if the text index is enabled. After saving, run the worker until one complete scan has finished with no queued or failed jobs. Rebuild an enabled text index separately. A successful text index report alone does not establish document availability.
+
+**Visitor access checks** applies only to incremental delivery. PHP CLI is the default unless the operator has configured a [dedicated PHP-FPM verifier](installation.md#private-fpm-verifier). Update the private script together with the package. The host controls the pool, socket, script and key. Saving tests the requested backend against the current site and package before committing the selection. Failure leaves the previous selection in place. If the pool goes down later, documents are withheld. Select a working verifier explicitly or pause delivery. Neither static nor on-demand pool management can be changed here.
+
+## Direct discovery
+
+Use the exact URLs in **Your links**. The home page document and the list of pages are different resources.
+
+| Enabled format | Pretty URLs on | Pretty URLs off |
+| --- | --- | --- |
+| Home page | `/index.md` | `/index.php/editorial-markdown?editorial_markdown=index.md` |
+| Page at `/example` | `/example.md` | `/index.php/editorial-markdown?editorial_markdown=example.md` |
+| Website content index | `/llms-index.txt` | `/index.php/editorial-markdown?editorial_markdown=index` |
+| Page list for apps | `/markdown/pages` | `/index.php/editorial-markdown?editorial_markdown=pages` |
+
+Without rewriting the server needs PATH_INFO support. Older query-only links can hit Concrete’s cached home page before the package runs. Avoid collisions with pages, files and routes. To keep an existing `llms.txt`, copy the optional entry from **Your links** into it yourself.
+
+Both on-demand lists require PHP Sodium. Save with publishing enabled to initialize the private cursor key. Individual Markdown documents work independently of Sodium. When the JSON list is enabled, successful direct Markdown responses can advertise it through an HTTP Link header with `rel="index"`.
+
+The text index includes a **Next pages** link when more candidates remain. JSON returns `results` with `title` and `url` for HTML. The `markdown` field appears only when Markdown pages are enabled. Request a smaller batch with `/markdown/pages?limit=10` or `/index.php/editorial-markdown?editorial_markdown=pages&limit=10`. The default and maximum are 25.
+
+Follow the HTTP Link with `rel="next"` even after a short or empty batch. For JSON, stop when `next_cursor` is null. Each cursor expires after 15 minutes and is bound to the origin, route and parameters. Restart from the first page after expiry. Each request reads current state, so a traversal is not a frozen snapshot.
+
+**Help apps find Markdown from your web pages** is off by default. It adds a machine-readable `<link rel="alternate" type="text/markdown" href="…">` to eligible anonymous HTML GET responses. It keeps the original Cache-Control policy. Discovery skips reusable HTML, including public responses with a freshness lifetime. It runs only for no-store or private responses requiring revalidation. It removes validators and the previous content length when inserting a link. Keep this option off if a proxy overrides origin cache directives.
+
+Direct delivery uses Concrete's expensive cache for a successful conversion fingerprint per canonical URL for up to one hour. No Markdown, permissions or eligibility decisions are saved there. A hit skips final HTML-to-Markdown conversion. It still reads the source twice, checks permissions and compares current settings. A changed fingerprint, eviction or unavailable cache requires conversion again. Actual Markdown requests still generate a fresh document. Scheduled and incremental delivery continue to validate existing exports.
+
+From 0.4.1, enabling full-page caching site-wide allows discovery on freshly rendered responses that meet the rules above. Concrete saves the original HTML before the middleware adds the link. A full-page cache hit returns before packages load and carries no package-generated link. For consistent links on a particular page, disable full-page caching for that page and purge its existing copy. Other pages can keep using the cache.
+
+Existing Link headers, duplicate Markdown hints and signed-in requests suppress injection. Search exclusion suppresses discovery. Use the export exclusion attribute or guest permissions to restrict document access.
+
+## Stored delivery
+
+The web server and anonymous CLI scheduler must use the same private files. For a new operator installation with a dedicated site directory, arrange the verified operator bundle as follows. Keep the parent directory under trusted operator control. Never share these locations between sites.
+
+```text
+site/
+  editorial-markdown/
+    dependencies/    # Read-only converter, vendor and composer.lock
+    exports/         # Private, writable by web and scheduler
+  public/            # DIR_BASE
+    packages/editorial_markdown/
+```
+
+Install via Concrete's Add Functionality page or CLI. Configure a canonical origin and Pretty URLs. Check the diagnostics, select a free lowercase path ending in `.txt`, enable delivery and save. Use live validation initially. The default profile selects sitemap pages and the Main area, skipping page title and form blocks. Review the selected areas before enabling. For other paths, adapters or storage locations, provision the private configuration below. The Dashboard retains existing profiles and paths. A saved snapshot selection takes precedence over the site fallback setting.
+
+If you already maintain `/llms.txt`, the Dashboard suggests `/llms-index.txt` when available. It only preselects a suggestion when no path has been saved. If both paths are occupied, choose a different lowercase `.txt` path. The Dashboard checks files, symlinks, Concrete pages and routes again when enabling delivery. It cannot detect paths served only by a reverse proxy. After saving and exporting, verify the public index and copy the generated Markdown line into your existing `/llms.txt`. The package does not edit that file.
+
+Saving configuration can invalidate existing export fingerprints. **Queue a full rebuild** requests a fresh conversion at the next anonymous CLI export. Use **Run export now** or a working [scheduler](installation.md#run-and-verify). Repeated requests coalesce. A dry run leaves the request pending. Disabling delivery stops serving exports and pauses scheduled builds even if storage is unavailable.
+
+The last export report shows UTC time, counts and duration. Withheld pages describe the active generation. A site may also have pages omitted by sitemap selection before conversion. The report and request reside in private storage and survive uninstall with the exports. Remove them when retiring a store. The Dashboard never accepts executable paths or adapter classes.
+
+![Publishing options and read-only server information when background processing is unavailable](images/dashboard.png)
+
+## Private configuration
+
+Edit a private copy of [configure.php](../examples/configure.php). Review the origin, readable areas, index path, store and dependency paths before running it. The example writes settings under `editorial_markdown::pilot` and enables delivery. Use `enabled => false` to pause. Choose a free index path such as `/llms.txt` or `/llms-index.txt`. Existing static files or routes take precedence.
+
+## Page selection
+
+The **Markdown-export** attribute is available in Concrete's page attributes. **Automatisk** (Automatic) is the default when no value is set. It follows Concrete's sitemap eligibility rules in site-wide mode. **Inkludera** (Include) can select a guest-readable published page outside the sitemap rules. **Exkludera** (Exclude) withholds the page from Markdown delivery and the index as soon as the change is published. The attribute applies only to Markdown. Guest permissions and publication checks still apply to every export. For configurations that retain the original pilot page, selecting **Automatisk** explicitly returns that page to the native sitemap rules.
+
+Choose the value in the individual page's properties and publish the change. The Dashboard screenshot shows the installed attribute definition for reference. Leave its global options in place.
+
+<details>
+<summary>View the page attribute definition in Concrete 9.5.7</summary>
+
+![Markdown-export attribute with Automatisk, Inkludera and Exkludera options](images/options.png)
+
+</details>
+
+## Export task
+
+Under **Dashboard → System & Settings → Automation → Tasks**, check that **Export Editorial Markdown** appears. Run it from the CLI as described in the [installation guide](installation.md).
+
+![Export Editorial Markdown in the Dashboard task list](images/export.png)
+
+## Areas and metadata
+
+Area profiles define the readable areas in page order, by path or by page type. The native Content and Image blocks are supported. Explicit converter mappings support Page List, approved page attributes, and custom layout-specific content. Register an adapter implementing `BlockConverter` and optionally load it from a trusted private file using `adapter_autoload`. Review dynamic dependencies and file permissions in every adapter before enabling it. An unsupported editorial block withholds that page. Add forms and purely navigational blocks to the ignore list only when they should be left out of the export. For public landing pages that intentionally have no editorial blocks, list their exact paths under `metadata_only_paths` to allow a metadata-only export.
+
+For the article author, configure `public_author_attribute` to read an editorial page attribute. If that value is empty, the exporter uses the page owner's display name only for page type handles explicitly listed in `public_author_page_types` (default `[]`) or when a guest-visible Page Title block uses the core or Atomik byline template. Only opt in page types whose public theme already displays the owner as author. This setting applies to every exported page of those types, even when it has no byline block. Image credits are independent of this author. Image blocks use the approved file title and description where available. To expose additional published file attributes, set `public_image_attributes` with field names such as `alt`, `creator`, `copyright`, and `license` mapped to your attribute handles. Adapters can call `EditorialHtml::imageFigure()` with explicit block values and their own mappings. Keep administrative or contact fields out of those mappings.
+
+## Index snapshots and prewarming
+
+The optional MariaDB setting `index_snapshot` reuses a previously verified set of index links. The index still checks the active export files, route collisions, database state, and publication time boundaries. A different state causes live validation on the next request. The existing Task regenerates article files, and individual Markdown URLs continue to use live validation.
+
+To prewarm the index, place `examples/warm-index.php` outside the web root and run it periodically with Concrete's `c5:exec` in a fresh anonymous CLI process. Set `EDITORIAL_MARKDOWN_WARM_ORIGIN` to the canonical site origin. The warmer refreshes a missing or outdated snapshot using the same validation as an index request. Keep the export Task scheduled separately. Public requests still check the live revision before using a warmed snapshot.
+
+Enable this only for an integration whose inputs come from the site's database and reviewed code. The revision covers database tables other than Concrete's log, session, and query log tables. List the integration's code and configuration inputs in `index_snapshot_files`. Use live validation for adapters that depend on external inputs or runtime bookkeeping. Timed permissions and an unavailable revision also fall back to live validation. If the state changes during validation, the request can use an independently verified snapshot for the new revision. If none is available, the index responds with `503 Service Unavailable` and `Retry-After`. The private snapshot is independent of the public `no-store` policy.
+
+Read the [benchmark and snapshot limits](performance.md) before enabling this option.

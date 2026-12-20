@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: composer
+    directories:
+      - "/"
+      - "/dependencies"
+    schedule:
+      interval: monthly
+    groups:
+      composer:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly

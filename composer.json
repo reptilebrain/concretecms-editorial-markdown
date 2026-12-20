@@ -1,0 +1,12 @@
+{
+    "name": "reptilebrain/concretecms-markdown-for-agents",
+    "description": "Manual deployment bundle for guest-validated Markdown exports in Concrete CMS",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "ext-dom": "*",
+        "ext-mbstring": "*",
+        "league/html-to-markdown": "^5.2"
+    }
+}

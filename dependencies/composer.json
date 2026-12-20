@@ -1,0 +1,12 @@
+{
+    "name": "reptilebrain/ccms-markdown-for-agents-dependencies",
+    "description": "Isolated HTML conversion dependency for the Concrete CMS package",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "league/html-to-markdown": "^5.2"
+    },
+    "require-dev": {
+        "guzzlehttp/psr7": "^3.6"
+    }
+}
