@@ -1,3 +1,5 @@
+![Editorial Markdown for Concrete CMS](docs/images/cover.png)
+
 # Editorial Markdown for Concrete CMS
 
 **Publish once. Serve humans HTML. Serve agents Markdown.**
@@ -18,6 +20,13 @@ Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor
 | Page list for apps (JSON) | A paginated list for software that reads your site |
 
 Use any combination. If Markdown pages are off, the lists link to HTML. The package leaves your existing `llms.txt` alone. You can [select pages individually](docs/configuration.md#page-selection) or use Concrete’s sitemap rules.
+
+<details>
+<summary>View publishing options in the Concrete CMS Dashboard</summary>
+
+![Dashboard with Markdown and JSON selected, publishing paused and updates set to When requested](docs/images/dashboard.png)
+
+</details>
 
 ## Install from the Dashboard ZIP
 

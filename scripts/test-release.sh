@@ -6,6 +6,7 @@ composer validate --strict --no-plugins
 composer audit --locked --working-dir=dependencies --no-interaction
 python3 scripts/build-release.py "$out"
 (cd "$out" && sha256sum -c SHA256SUMS)
+python3 scripts/check-release-images.py "$out"/*-dev.zip "$out"/editorial_markdown-*[0-9].zip
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 unzip -q "$out"/editorial_markdown-*-dev.zip -d "$work/dev"
