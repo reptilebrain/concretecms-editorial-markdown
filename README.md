@@ -21,6 +21,13 @@ Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor
 
 Use any combination. If Markdown pages are off, the lists link to HTML. The package leaves your existing `llms.txt` alone. You can [select pages individually](docs/configuration.md#page-selection) or use Concrete’s sitemap rules.
 
+<details>
+<summary>View publishing options in the Concrete CMS Dashboard</summary>
+
+![Dashboard with Markdown and JSON selected, publishing paused and updates set to When requested](docs/images/dashboard.png)
+
+</details>
+
 ## Install from the Dashboard ZIP
 
 Use Concrete CMS 9.5.5 or later and PHP 8.2–8.x with DOM, XML and mbstring. The default site needs a canonical URL at the domain root. The [compatibility matrix](docs/release-readiness.md#required-version-matrix) covers Concrete 9.5.5–9.5.8. PHP Sodium is required for the on-demand lists.
