@@ -45,9 +45,18 @@ On-demand delivery needs no SSH, Composer on the host or scheduled job. With Pre
 - [Operator ZIP](docs/installation.md#release-bundles) includes dependencies for private deployment. Use it for scheduled builds or incremental exports. [Compare update methods](docs/configuration.md#choosing-a-delivery-mode) before switching.
 - [Developer ZIP and private Composer installation](docs/installation.md#private-composer-distribution) support custom deployments. Composer installs the library. You still register the package in Concrete.
 
-## Example output
+## Live examples
 
-HardHQ example · [View HTML](https://www.hardhq.com/blog/hello-world) · [View Markdown](https://www.hardhq.com/blog/hello-world.md)
+Compare each article with the Markdown generated from the same Concrete CMS page. If you’re signed in to either site, open its Markdown link in a private window.
+
+| Site | Article | HTML | Markdown |
+| --- | --- | --- | --- |
+| HardHQ | Hello World | [View HTML](https://www.hardhq.com/blog/hello-world) | [View Markdown](https://www.hardhq.com/blog/hello-world.md) |
+| Nordic Forest Echoes | Familiar Places, New Perspectives | [View HTML](https://www.nordicforestechoes.com/blog/familiar-places-new-perspectives) | [View Markdown](https://www.nordicforestechoes.com/blog/familiar-places-new-perspectives.md) |
+
+### Example output
+
+The HardHQ article starts like this.
 
 ```markdown
 # Hello World
