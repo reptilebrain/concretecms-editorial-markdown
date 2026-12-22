@@ -177,7 +177,18 @@ curl -fsS "$catalog" -o "$test_dir/unlisted"
 curl -fsS "$front/example" -o "$test_dir/hidden"
 if grep -Fq 'Example' "$test_dir/unlisted" || grep -Fq 'type="text/markdown"' "$test_dir/hidden"; then exit 1; fi
 grep -Fq 'Second' "$test_dir/unlisted"
+check_block_report() {
+    local token
+    ui "$settings"
+    token=$(token_for editorial_markdown/review)
+    ui "$settings/review" --data-urlencode "ccm_token=$token" -d boundary=0
+    grep -Fq '<code>horizontal_rule</code>' "$page"
+    grep -Fq '<small>/second</small>' "$page"
+    grep -Fq "$1" "$page"
+}
+test "$(curl -sS -b "$jar" -o /dev/null -w '%{http_code}' "$settings/review" -d boundary=0)" = 403
 fixture dashboard-unsupported
+check_block_report 'data-guest-check="/index.php/editorial-markdown?editorial_markdown=second.md"'
 second="$front/editorial-markdown?editorial_markdown=second.md"
 curl -fsS "$second" -o "$test_dir/partial"
 grep -Fq 'Second sample.' "$test_dir/partial"
@@ -189,6 +200,7 @@ for policy in strict tolerant; do
         -d publishing=1 -d pages=1 -d catalog=1 -d "unsupported_blocks=$policy"
     curl -fsS "$catalog" -o "$test_dir/catalog-policy"
     if [[ $policy == strict ]]; then
+        check_block_report 'Withheld by strict mode'
         test "$(curl -sS -o /dev/null -w '%{http_code}' "$second")" = 404
         if grep -Fq 'second.md' "$test_dir/catalog-policy"; then exit 1; fi
     else

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Concrete\Package\EditorialMarkdown\Controller\SinglePage\Dashboard\System\Automation;
 
 use Concrete\Core\Page\Controller\DashboardPageController;
+use Concrete\Core\Page\Page;
+use Concrete\Core\Page\PageList;
+use Concrete\Package\EditorialMarkdown\Src\ExportReader;
 use Concrete\Core\User\User;
 use Concrete\Package\EditorialMarkdown\Src\DirectCatalog;
 use Concrete\Core\Database\Connection\Connection;
@@ -233,6 +236,58 @@ final class EditorialMarkdown extends DashboardPageController
                 $this->set('queueUnavailable', true);
             }
         }
+    }
+
+    public function review()
+    {
+        $settings = $this->settings();
+        $after = filter_var($this->post('boundary'), FILTER_VALIDATE_INT);
+        if (!$this->request->isMethod('POST') || $after === false || $after < 0
+            || !$this->token->validate('editorial_markdown_review')) {
+            throw new AccessDeniedHttpException();
+        }
+        $this->view();
+        $site = $this->app->make('site')->getDefault();
+        $source = $this->app->make(ArticleSource::class);
+        $items = [];
+        $errors = 0;
+        $next = null;
+        $list = new PageList();
+        $list->filterBySite($site);
+        $query = $list->deliverQueryObject()->andWhere('p.cID > :boundary')
+            ->setParameter('boundary', $after)->orderBy('p.cID', 'ASC');
+        if (empty($settings['use_sitemap'])) {
+            $query->andWhere('p.cID = :pilot')->setParameter('pilot', (int) ($settings['page_id'] ?? 0));
+        }
+        $rows = $query->setMaxResults(26)->execute()->fetchAllAssociative();
+        foreach ($rows as $offset => $row) {
+            if ($offset === 25) {
+                $next = $after;
+                break;
+            }
+            $after = (int) $row['cID'];
+            try {
+                $page = Page::getByID($after, 'ACTIVE');
+                if (!$page || $page->isError() || !$page->isActive() || $page->isAliasPageOrExternalLink()
+                    || $page->isInTrash() || $page->isSystemPage() || $page->isMasterCollection()
+                    || !$page->getVersionObject()?->isApprovedNow() || $page->getSite()?->getSiteID() !== $site->getSiteID()) {
+                    continue;
+                }
+                $path = ExportReader::canonicalPath($page->getCollectionPath(), $after, (int) $site->getSiteHomePageID());
+                if (!$path || $path === '/index') {
+                    continue;
+                }
+                $missing = $source->unsupportedBlocks($page, $path, $settings);
+                if ($missing) {
+                    $export = ($path === '/' ? '/index' : $path) . '.md';
+                    $route = $settings['delivery'] === 'direct' ? DirectCatalog::route($export) : $export;
+                    $items[] = ['name' => $page->getCollectionName(), 'path' => $path, 'blocks' => $missing, 'route' => $route];
+                }
+            } catch (\Throwable) {
+                ++$errors;
+            }
+        }
+        $this->set('review', compact('items', 'next', 'errors') + ['count' => min(count($rows), 25)]);
     }
 
     public function retry()

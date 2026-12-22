@@ -150,3 +150,11 @@ Set **When a block cannot be converted to Markdown** under Publishing. The same 
 New Dashboard configurations start in tolerant mode. Existing configurations without the `unsupported_blocks` key remain strict. Set the key to `'tolerant'` or `'strict'` for programmatic configuration. Review the additional pages that could become available before opting in.
 
 Permission checks precede both omission and explicit ignores. Failed checks, unavailable required files, broken converter mappings and conversion exceptions still withhold the document. Explicitly ignored blocks such as Page Title and Legacy Form do not receive notices. Page List requires an adapter to export its entries.
+
+## Check pages for unsupported blocks
+
+Open **Diagnostics → Blocks without Markdown support** and choose **Check pages**. This superuser report inspects up to 25 pages per request. Use **Check next pages** to continue or **Start over** to refresh. The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
+
+Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
+
+The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.

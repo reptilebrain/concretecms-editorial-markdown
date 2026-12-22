@@ -7,6 +7,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Added
 
 - Choose tolerant or strict handling of unmapped blocks in Dashboard. New configurations keep readable sections with omission notices. Existing configurations retain strict behavior.
+- Review unsupported blocks in Dashboard and check affected Markdown documents as a guest.
+
+### Fixed
+
+- Treat strict-mode exclusions as ineligible pages so workers avoid retrying them as conversion failures.
 
 ## 0.4.3 - 2026-12-22
 

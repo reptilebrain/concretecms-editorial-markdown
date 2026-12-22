@@ -21,6 +21,8 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class EditorialHtml
 {
+    public const OMISSION = '> Some content is only available on the original page.';
+
     private array $fileMetadata = [];
 
     public function __construct(private string $articleUrl, private string $origin, private array $imageAttributes = []) {}
@@ -269,7 +271,7 @@ final class EditorialHtml
         $hasContent = false;
         foreach ($data['blocks'] as [, , $html]) {
             if ($html === null) {
-                $parts[] = '> Some content is only available on the original page.';
+                $parts[] = self::OMISSION;
                 $hasOmissions = true;
                 continue;
             }

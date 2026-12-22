@@ -48,3 +48,30 @@
         });
     });
 })();
+
+(async () => {
+    const report = document.querySelector('table[data-omission]');
+    if (!report) return;
+    for (const cell of report.querySelectorAll('[data-guest-check]')) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+            const url = new URL(cell.dataset.guestCheck, location.origin);
+            if (url.origin !== location.origin) continue;
+            const response = await fetch(url, {
+                credentials: 'omit', cache: 'no-store', redirect: 'error',
+                mode: 'same-origin', referrerPolicy: 'no-referrer', signal: controller.signal
+            });
+            if (response.status === 404) {
+                cell.textContent = report.dataset.unavailable;
+            } else if (response.status === 200 && /^text\/markdown(?:;|$)/i.test(response.headers.get('Content-Type'))) {
+                const partial = (await response.text()).split(/\r?\n/).includes(report.dataset.omission);
+                cell.textContent = partial ? report.dataset.partial : report.dataset.other;
+            }
+        } catch {
+            // Leave failed checks unverified.
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+})();

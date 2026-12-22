@@ -195,9 +195,7 @@ final class ArticleSource
         $inputs = [];
         $adapterHashes = [];
         $author = $this->configuredAuthor($page, $settings);
-        $areas = $settings['area_profiles'][$path]
-            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
-            ?? $settings['areas'];
+        $areas = $this->areas($page, $path, $settings);
         foreach ($areas as $handle) {
             $area = Area::get($page, $handle);
             if (!$area) {
@@ -233,6 +231,81 @@ final class ArticleSource
         return $data + ['fingerprint' => $fingerprint];
     }
 
+    private function areas(Page $page, string $path, array $settings): array
+    {
+        return $settings['area_profiles'][$path]
+            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
+            ?? $settings['areas'];
+    }
+
+    private function unmapped($type, array $settings): bool
+    {
+        return is_string($type) && $type !== ''
+            && !in_array($type, ['content', 'image', 'core_container', 'core_area_layout'], true)
+            && !array_key_exists($type, $settings['block_converters'] ?? []);
+    }
+
+    private function childHandles(string $type, object $controller): array
+    {
+        $handles = [];
+        if ($type === 'core_container') {
+            $instance = $controller->getContainerInstanceObject();
+            if (!$instance) {
+                throw new \RuntimeException('Expected an existing container.');
+            }
+            foreach ($instance->getInstanceAreas() as $instanceArea) {
+                $handles[] = $instance->getContainerInstanceID() . ' : ' . $instanceArea->getContainerAreaName();
+            }
+        } else {
+            $layout = $controller->getAreaLayoutObject();
+            if (!$layout) {
+                throw new \RuntimeException('Expected an existing area layout.');
+            }
+            foreach ($layout->getAreaLayoutColumns() as $column) {
+                $handles[] = (string) $column->getAreaLayoutColumnDisplayID();
+            }
+        }
+        return $handles;
+    }
+
+    // Inspect structure only. Never invoke converters in the administrator's session.
+    public function unsupportedBlocks(Page $page, string $path, array $settings): array
+    {
+        if (!app(User::class)->isSuperUser() || !$this->isSelected($page, ['article_path' => $path] + $settings)) {
+            return [];
+        }
+        $missing = [];
+        foreach ($this->areas($page, $path, $settings) as $handle) {
+            $this->inspectArea($page, $handle, $settings, $missing, 0);
+        }
+        return $missing;
+    }
+
+    private function inspectArea(Page $page, string $handle, array $settings, array &$missing, int $depth): void
+    {
+        $area = Area::get($page, $handle);
+        if (!$area) {
+            return;
+        }
+        if ($depth > 8 || $area->isGlobalArea()) {
+            throw new \RuntimeException('Area cannot be inspected.');
+        }
+        foreach ($area->getAreaBlocksArray($page) as $block) {
+            $type = $block->getBlockTypeHandle();
+            if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+                continue;
+            }
+            if ($this->unmapped($type, $settings)) {
+                $missing[$type] ??= $block->getBlockTypeObject()?->getBlockTypeName() ?: $type;
+            } elseif ($type === 'core_container' || $type === 'core_area_layout') {
+                $block->setBlockAreaObject($area);
+                foreach ($this->childHandles($type, $this->controllerFor($block, $type, $area)) as $child) {
+                    $this->inspectArea($page, $handle . ' : ' . $child, $settings, $missing, $depth + 1);
+                }
+            }
+        }
+    }
+
     private function readArea(Page $page, Area $area, array $settings, EditorialHtml $parser, array &$inputs, array &$adapterHashes, string &$author, int $depth): bool
     {
         if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
@@ -250,34 +323,18 @@ final class ArticleSource
             if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
                 continue;
             }
-            if (($settings['unsupported_blocks'] ?? 'strict') === 'tolerant'
-                && is_string($type) && $type !== ''
-                && !in_array($type, ['content', 'image', 'core_container', 'core_area_layout'], true)
-                && !array_key_exists($type, $settings['block_converters'] ?? [])) {
+            if ($this->unmapped($type, $settings)) {
+                if (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') {
+                    // A policy decision cannot be resolved by retrying the same job.
+                    return false;
+                }
                 // Keep placement and dependency tracking without rendering unknown code.
                 $inputs[] = [$block->getBlockID(), $type, null];
                 continue;
             }
             $controller = $this->controllerFor($block, $type, $area);
             if ($type === 'core_container' || $type === 'core_area_layout') {
-                $handles = [];
-                if ($type === 'core_container') {
-                    $instance = $controller->getContainerInstanceObject();
-                    if (!$instance) {
-                        throw new \RuntimeException('Expected an existing container.');
-                    }
-                    foreach ($instance->getInstanceAreas() as $instanceArea) {
-                        $handles[] = $instance->getContainerInstanceID() . ' : ' . $instanceArea->getContainerAreaName();
-                    }
-                } else {
-                    $layout = $controller->getAreaLayoutObject();
-                    if (!$layout) {
-                        throw new \RuntimeException('Expected an existing area layout.');
-                    }
-                    foreach ($layout->getAreaLayoutColumns() as $column) {
-                        $handles[] = (string) $column->getAreaLayoutColumnDisplayID();
-                    }
-                }
+                $handles = $this->childHandles($type, $controller);
                 foreach ($handles as $handle) {
                     $child = Area::get($page, $area->getAreaHandle() . ' : ' . $handle);
                     if ($child && !$this->readArea($page, $child, $settings, $parser, $inputs, $adapterHashes, $author, $depth + 1)) {
