@@ -182,7 +182,7 @@ check_block_report() {
     ui "$settings"
     token=$(token_for editorial_markdown/review)
     ui "$settings/review" --data-urlencode "ccm_token=$token" -d boundary=0
-    grep -Fq '<code>horizontal_rule</code>' "$page"
+    grep -Fq '<code>html</code>' "$page"
     grep -Fq '<small>/second</small>' "$page"
     grep -Fq "$1" "$page"
 }
@@ -192,6 +192,9 @@ check_block_report 'data-guest-check="/index.php/editorial-markdown?editorial_ma
 second="$front/editorial-markdown?editorial_markdown=second.md"
 curl -fsS "$second" -o "$test_dir/partial"
 grep -Fq 'Second sample.' "$test_dir/partial"
+grep -Fxq -- '---' "$test_dir/partial"
+grep -Fq '[Workshop](https://www.google.com/maps/search/?api=1&query=0%2C-12.5)' "$test_dir/partial"
+if grep -Eq 'Saved address|Unmapped HTML' "$test_dir/partial"; then exit 1; fi
 grep -Fq '> Some content is only available on the original page.' "$test_dir/partial"
 for policy in strict tolerant; do
     ui "$settings"

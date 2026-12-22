@@ -15,12 +15,27 @@ final class CoreBlockConverter implements BlockConverter
     {
         $controller = $block->getController();
         return match ($block->getBlockTypeHandle()) {
+            'google_map' => $this->map($controller->getBlockControllerData(), $html),
+            'horizontal_rule' => $html->content('<hr>'),
             'faq' => $this->faq((int) $block->getBlockID(), $html),
             'youtube' => $this->youtube($controller, $html),
             'file' => $this->file($controller, $html),
             'feature' => $this->feature($controller->getBlockControllerData(), $html),
             'testimonial' => $this->testimonial($controller->getBlockControllerData(), $html),
         };
+    }
+
+    private function map(object $record, EditorialHtml $html): string
+    {
+        // The default view exposes the coordinates but not the original address.
+        $lat = $record->latitude;
+        $lng = $record->longitude;
+        if (!is_numeric($lat) || !is_numeric($lng) || !(abs((float) $lat) <= 90 && abs((float) $lng) <= 180)) {
+            throw new \RuntimeException('Invalid map coordinates.');
+        }
+        $title = trim((string) $record->title);
+        $url = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($lat . ',' . $lng);
+        return $html->content('<p><a href="' . h($url) . '">' . h($title !== '' ? $title : 'Google Maps') . '</a></p>');
     }
 
     private function faq(int $id, EditorialHtml $html): string

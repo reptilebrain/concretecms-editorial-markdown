@@ -413,6 +413,30 @@ namespace {
     assertEditorialOutput(str_contains($feature, 'Service') && !str_contains($feature, 'script'), 'Unsafe feature markup.');
     assertEditorialOutput(!str_contains($convert('testimonial'), 'Hidden'), 'Hidden company exposed.');
     assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
+    $controller->record->latitude = 0;
+    $controller->record->longitude = -12.5;
+    $controller->record->location = 'Saved address';
+    $controller->record->title = 'Field & forest';
+    $data['blocks'] = [
+        [1, 'content', '<p>Before</p>'],
+        [2, 'horizontal_rule', $convert('horizontal_rule')],
+        [3, 'google_map', $convert('google_map')],
+    ];
+    $map = EditorialHtml::markdown($data, $autoload);
+    assertEditorialOutput(str_contains($map, "Before\n\n---\n\n[Field &amp; forest](https://www.google.com/maps/search/?api=1&query=0%2C-12.5)"), 'Map or separator missing.');
+    assertEditorialOutput(!str_contains($map, 'Saved address'), 'Unpublished address exposed.');
+    $controller->record->title = '';
+    assertEditorialOutput(str_contains($convert('google_map'), '>Google Maps</a>'), 'Untitled map link has no label.');
+    foreach ([[91, 0], [0, -181], [null, 1], ['0&key=test', 2], [NAN, 1]] as [$latitude, $longitude]) {
+        $controller->record->latitude = $latitude;
+        $controller->record->longitude = $longitude;
+        try {
+            $convert('google_map');
+            throw new LogicException('Invalid map coordinates accepted.');
+        } catch (RuntimeException) {
+            // Invalid coordinates must not produce a link.
+        }
+    }
     $faq = $convert('faq');
     assertEditorialOutput(str_contains($faq, 'First question') && str_contains($faq, 'Guide') && str_contains($faq, 'original.jpg'), 'FAQ content missing.');
     $controller->record->fID = 12;

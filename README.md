@@ -30,7 +30,7 @@ Use any combination. If Markdown pages are off, the lists link to HTML. The pack
 
 ## Which blocks work?
 
-In Main, the package reads Content and Image blocks plus the standard views of FAQ, YouTube, File, Page List, Feature and Testimonial. New Dashboard installations keep readable content and mark the position of blocks without a converter. Choose **strict** to withhold the whole page instead. Existing installations retain strict behavior until you opt in. Both modes respect guest permissions. See [block handling](docs/configuration.md#unsupported-blocks) and [block adapters](docs/block-adapters.md).
+In Main, the package reads Content and Image blocks plus the standard views of FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule. New Dashboard installations keep readable content and mark the position of blocks without a converter. Choose **strict** to withhold the whole page instead. Existing installations retain strict behavior until you opt in. Both modes respect guest permissions. See [block handling](docs/configuration.md#unsupported-blocks) and [block adapters](docs/block-adapters.md).
 
 Inside a Content block, embedded frames become a notice with any available title. Audio and video use a generic link label when the author supplied none. The converter never fetches external media.
 

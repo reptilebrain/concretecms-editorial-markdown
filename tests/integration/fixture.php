@@ -282,6 +282,10 @@ if ($action === 'dashboard-seed') {
 if ($action === 'dashboard-unsupported') {
     $second = Page::getByPath('/second');
     $second->addBlock(BlockType::getByHandle('horizontal_rule'), 'Main', []);
+    $second->addBlock(BlockType::getByHandle('google_map'), 'Main', [
+        'title' => 'Workshop', 'location' => 'Saved address', 'latitude' => 0, 'longitude' => -12.5,
+    ]);
+    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Unmapped HTML</p>']);
     $second->getVersionObject()->approve();
     return 0;
 }
