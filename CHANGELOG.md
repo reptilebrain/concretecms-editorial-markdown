@@ -2,6 +2,12 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Choose tolerant or strict handling of unmapped blocks in Dashboard. New configurations keep readable sections with omission notices. Existing configurations retain strict behavior.
+
 ## 0.4.3 - 2026-12-22
 
 ### Fixed

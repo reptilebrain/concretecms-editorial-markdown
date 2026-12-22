@@ -29,6 +29,7 @@ final class EditorialMarkdown extends DashboardPageController
         $settings = (array) $this->app->make('config/database')->get('editorial_markdown::pilot', []);
         if (!$settings) {
             $settings = [
+                'unsupported_blocks' => 'tolerant',
                 'use_sitemap' => true, 'areas' => ['Main'], 'ignored_blocks' => ['page_title', 'form'],
                 'store' => $root . '/exports', 'autoload' => $root . '/dependencies/vendor/autoload.php',
                 'dependency_lock' => $root . '/dependencies/composer.lock',
@@ -276,6 +277,11 @@ final class EditorialMarkdown extends DashboardPageController
         $catalog = $publishing ? $this->post('catalog') === '1'
             : ($this->post('catalog') ?? (string) (int) $database->get('editorial_markdown::delivery.catalog', true)) === '1';
         if ($publishing) {
+            $policy = $this->post('unsupported_blocks') ?? $settings['unsupported_blocks'] ?? 'strict';
+            if (!in_array($policy, ['strict', 'tolerant'], true)) {
+                throw new \RuntimeException('Invalid unsupported block policy.');
+            }
+            $settings['unsupported_blocks'] = $policy;
             $settings['html_only'] = !$pages;
             $settings['text_index'] = $index;
             $settings['front_catalog'] = !$direct && $catalog && !($incremental && $this->app->make('config')->get('editorial_markdown_discovery.prefix'));

@@ -279,6 +279,12 @@ if ($action === 'dashboard-seed') {
     $second->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Second sample.</p>']);
     return 0;
 }
+if ($action === 'dashboard-unsupported') {
+    $second = Page::getByPath('/second');
+    $second->addBlock(BlockType::getByHandle('horizontal_rule'), 'Main', []);
+    $second->getVersionObject()->approve();
+    return 0;
+}
 if ($action === 'dashboard-edit') {
     $example = Page::getByPath('/example');
     $example->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Updated from Dashboard.</p>']);

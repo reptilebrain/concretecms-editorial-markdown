@@ -74,6 +74,14 @@ $copy = static function (string $id, string $label): void {
                 <p class="alert alert-warning"><?= t('Full-page caching is on. Pages served from the cache skip this link. To show it consistently on a specific page, turn off full-page caching for that page and clear its cached copy.') ?></p>
             <?php } ?>
         </div>
+        <div class="mb-3">
+            <?= $form->label('unsupported_blocks', t('When a block cannot be converted to Markdown')) ?>
+            <?= $form->select('unsupported_blocks', [
+                'tolerant' => t('Keep the rest of the page and mark missing content (tolerant)'),
+                'strict' => t('Withhold the entire page (strict)'),
+            ], $settings['unsupported_blocks'] ?? 'strict') ?>
+            <p class="form-text"><?= t('This applies to blocks without a converter. Access restrictions and conversion errors still stop publication. A notice alone cannot be published.') ?></p>
+        </div>
         <h3><?= t('Content updates') ?></h3>
         <?php if (!empty($settings['use_sitemap'])) { ?>
             <div class="mb-3">

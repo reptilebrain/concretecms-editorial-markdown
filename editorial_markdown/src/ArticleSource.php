@@ -207,6 +207,10 @@ final class ArticleSource
                 return null;
             }
         }
+        // Omission markers alone must never make a page eligible.
+        if ($inputs && !array_filter(array_column($inputs, 2), static fn($html) => $html !== null)) {
+            return null;
+        }
         if (!$inputs && !in_array($path, $settings['metadata_only_paths'] ?? [], true)) {
             return null;
         }
@@ -244,6 +248,14 @@ final class ArticleSource
                 $author = $this->publicByline($page, $block);
             }
             if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+                continue;
+            }
+            if (($settings['unsupported_blocks'] ?? 'strict') === 'tolerant'
+                && is_string($type) && $type !== ''
+                && !in_array($type, ['content', 'image', 'core_container', 'core_area_layout'], true)
+                && !array_key_exists($type, $settings['block_converters'] ?? [])) {
+                // Keep placement and dependency tracking without rendering unknown code.
+                $inputs[] = [$block->getBlockID(), $type, null];
                 continue;
             }
             $controller = $this->controllerFor($block, $type, $area);

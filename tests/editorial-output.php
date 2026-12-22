@@ -248,6 +248,20 @@ namespace {
         'author' => $author,
         'blocks' => [[1, 'content', $htmlBlock], [2, 'image', $image]],
     ];
+    $partial = $data;
+    $partial['blocks'] = [[1, 'content', '<p>Before</p>'], [2, 'private_handle', null], [3, 'content', '<p>After</p>']];
+    $notice = '> Some content is only available on the original page.';
+    $output = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(str_contains($output, "Before\n\n$notice\n\nAfter"), 'Omission position changed.');
+    assertEditorialOutput(!str_contains($output, 'private_handle'), 'Internal block handle exposed.');
+    $partial['blocks'] = [[1, 'content', '<p> </p>'], [2, 'private_handle', null]];
+    try {
+        EditorialHtml::markdown($partial, $autoload);
+        throw new \LogicException('Published a notice without readable content.');
+    } catch (\RuntimeException $error) {
+        assertEditorialOutput(str_contains($error->getMessage(), 'No readable content'), 'Unexpected conversion failure.');
+    }
+
     $markdown = EditorialHtml::markdown($data, $autoload);
     assertEditorialOutput($markdown === EditorialHtml::markdown($data, $autoload), 'The output must be deterministic.');
     assertEditorialOutput(str_contains($markdown, "## Whole heading\n"), 'Redundant heading bold was retained.');

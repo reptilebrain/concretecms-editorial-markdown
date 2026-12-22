@@ -30,7 +30,7 @@ Use any combination. If Markdown pages are off, the lists link to HTML. The pack
 
 ## Which blocks work?
 
-Start with Content and Image blocks in the Main area. The default configuration skips Page Title and Form blocks. An unsupported block in a selected area withholds the entire Markdown page (404). For example, Page List needs an explicit [block adapter](docs/block-adapters.md). FAQ and YouTube blocks need their own adapters. Check the Concrete log for the block handle.
+Start with Content and Image blocks in Main. New Dashboard installations keep readable content and mark the position of blocks without a converter. Choose **strict** to withhold the whole page instead. Existing installations retain strict behavior until you opt in. Both modes respect guest permissions. See [block handling](docs/configuration.md#unsupported-blocks) and [block adapters](docs/block-adapters.md).
 
 Inside a Content block, embedded frames become a notice with any available title. Audio and video use a generic link label when the author supplied none. The converter never fetches external media.
 
