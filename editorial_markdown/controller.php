@@ -33,7 +33,7 @@ defined('C5_EXECUTE') or die('Access Denied.');
 final class Controller extends Package
 {
     protected $pkgHandle = 'editorial_markdown';
-    protected $pkgVersion = '0.4.2';
+    protected $pkgVersion = '0.4.3';
     protected $appVersionRequired = '9.5.5';
     protected $pkgAutoloaderRegistries = ['src' => '\\Concrete\\Package\\EditorialMarkdown\\Src'];
 
@@ -76,13 +76,30 @@ final class Controller extends Package
             throw new \RuntimeException('Cannot register the Editorial Markdown Dashboard page.');
         }
         $category = $this->app->make(CategoryService::class)->getByHandle('collection')->getController();
-        if ($category->getAttributeKeyByHandle(ArticleSource::SELECTION_ATTRIBUTE)) {
+        $existing = $category->getAttributeKeyByHandle(ArticleSource::SELECTION_ATTRIBUTE);
+        if ($existing) {
+            if ($existing->getPackageHandle() === $this->pkgHandle) {
+                // Keep option IDs and all page version associations intact.
+                $settings = $existing->getAttributeKeySettings();
+                if ($settings instanceof SelectSettings) {
+                    foreach ($settings->getOptionList()->getOptions() as $option) {
+                        $value = $option->getSelectAttributeOptionValue();
+                        if (isset(ArticleSource::LEGACY_OPTIONS[$value])) {
+                            $option->setSelectAttributeOptionValue(ArticleSource::LEGACY_OPTIONS[$value]);
+                        }
+                    }
+                    if ($existing->getAttributeKeyName() === 'Markdown-export') {
+                        $existing->setAttributeKeyName('Markdown export');
+                    }
+                    $this->app->make(\Doctrine\ORM\EntityManagerInterface::class)->flush();
+                }
+            }
             return;
         }
 
         $key = new PageKey();
         $key->setAttributeKeyHandle(ArticleSource::SELECTION_ATTRIBUTE);
-        $key->setAttributeKeyName('Markdown-export');
+        $key->setAttributeKeyName('Markdown export');
         $options = new SelectValueOptionList();
         foreach (ArticleSource::SELECTION_OPTIONS as $position => $label) {
             $option = new SelectValueOption();

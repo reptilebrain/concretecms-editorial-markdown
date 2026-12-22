@@ -54,8 +54,6 @@ final class ExportMiddleware implements MiddlewareInterface
                     return new Response('', 404, ['Cache-Control' => 'no-store']);
                 }
                 $path = '/' . $match[1];
-            } elseif (str_ends_with($path, '.md') && $query !== '') {
-                return new Response('', 404, ['Cache-Control' => 'no-store']);
             }
         }
         $prefix = $catalog && !$direct && (str_ends_with($path, '/pages') || str_ends_with($path, '/search'))
@@ -73,7 +71,7 @@ final class ExportMiddleware implements MiddlewareInterface
             }
         }
         $isExport = (!$direct && $index && $path === $settings['index_path'])
-            || ($pages && ($direct ? str_ends_with($path, '.md') : $this->source->exportSettings($path, $settings) !== null));
+            || ($pages && ($direct ? preg_match('~^/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.md$~D', $path) : $this->source->exportSettings($path, $settings) !== null));
         if (!$pages && $front) {
             return new Response('', 404, ['Cache-Control' => 'no-store']);
         }
@@ -88,17 +86,19 @@ final class ExportMiddleware implements MiddlewareInterface
             }
             return $response;
         }
-        if (!in_array($request->getMethod(), ['GET', 'HEAD'], true) || (!$direct && $request->query->count())
-            || $request->headers->has('Authorization') || app(User::class)->isRegistered()) {
-            if ($direct) {
-                return new Response('', 404, ['Cache-Control' => 'no-store']);
-            }
+        $restricted = !in_array($request->getMethod(), ['GET', 'HEAD'], true)
+            || $request->headers->has('Authorization') || app(User::class)->isRegistered();
+        if (!$direct && ($restricted || $request->query->count())) {
             $response = $frame->next($request);
             $response->headers->set('Cache-Control', 'no-store');
             return $response;
         }
         try {
             $this->source->checkCollision($path, $request->getSchemeAndHttpHost());
+            // Existing routes belong to Concrete, even for signed-in or tagged requests.
+            if ($direct && ($restricted || (!$front && $query !== ''))) {
+                return new Response('', 404, ['Cache-Control' => 'no-store']);
+            }
             $body = $direct ? app(DirectReader::class)->render($path, $settings) : $this->store->read($path);
         } catch (IndexUnavailable $error) {
             app('log')->info('Editorial Markdown index temporarily unavailable: ' . $error->getMessage());

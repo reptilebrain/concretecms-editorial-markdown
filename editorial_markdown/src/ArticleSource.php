@@ -15,6 +15,7 @@ use Concrete\Core\Permission\Checker;
 use Concrete\Core\Routing\RouterInterface;
 use Concrete\Core\User\User;
 use Concrete\Core\User\UserInfoRepository;
+use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\RequestContext;
 
@@ -23,9 +24,10 @@ defined('C5_EXECUTE') or die('Access Denied.');
 final class ArticleSource
 {
     public const SELECTION_ATTRIBUTE = 'editorial_markdown_export';
-    private const INCLUDE = 'Inkludera';
-    private const EXCLUDE = 'Exkludera';
-    public const SELECTION_OPTIONS = ['Automatisk', self::INCLUDE, self::EXCLUDE];
+    private const INCLUDE = 'Include';
+    private const EXCLUDE = 'Exclude';
+    public const SELECTION_OPTIONS = ['Automatic', self::INCLUDE, self::EXCLUDE];
+    public const LEGACY_OPTIONS = ['Automatisk' => 'Automatic', 'Inkludera' => self::INCLUDE, 'Exkludera' => self::EXCLUDE];
 
     private bool $scanning = false;
     private ?array $checkedIndex = null;
@@ -127,6 +129,7 @@ final class ArticleSource
     private function isSelected(Page $page, array $settings): bool
     {
         $mode = (string) $page->getAttribute(self::SELECTION_ATTRIBUTE);
+        $mode = self::LEGACY_OPTIONS[$mode] ?? $mode;
         if ($mode === self::EXCLUDE) {
             return false;
         }
@@ -385,6 +388,9 @@ final class ArticleSource
             app(RouterInterface::class)->getRouteByPath($path, $context);
         } catch (ResourceNotFoundException) {
             return;
+        } catch (MethodNotAllowedException) {
+            // Another route owns this path even if it only accepts other methods.
+            throw new ExportCollision('Existing route at export path: ' . $path);
         }
         throw new ExportCollision('Existing route at export path: ' . $path);
     }

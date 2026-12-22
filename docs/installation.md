@@ -32,10 +32,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.4.2"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.4.3"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.4.2"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.4.3"}
 }
 ```
 
@@ -76,7 +76,7 @@ Verify GET and HEAD with an anonymous client. Check the index, Markdown content 
 
 To pause all formats, clear **Publish the selected formats** and save. This preserves your choices. Private configurations can set `editorial_markdown::pilot.enabled` to false.
 
-**Before uninstalling**, record any explicit **Inkludera** and **Exkludera** selections. Uninstallation removes the package's database settings, its Markdown selection attribute and the saved page choices. After reinstalling, restore those choices before enabling exports. In site-wide mode, previously excluded public pages can otherwise appear in Markdown and the index again if they qualify for the sitemap.
+**Before uninstalling**, record any explicit **Include** and **Exclude** selections. Uninstallation removes the package's database settings, its Markdown selection attribute and the saved page choices. After reinstalling, restore those choices before enabling exports. In site-wide mode, previously excluded public pages can otherwise appear in Markdown and the index again if they qualify for the sitemap.
 
 Concrete 9.5.5 and 9.5.7 build a deletion query in `DatabaseLoader::clearNamespace()` without executing it. After the native uninstall, the package removes any remaining rows matching its exact namespace and the `pilot` and `delivery` groups. It leaves operator-managed private exports and dependencies on disk. Verify the export addresses are closed before removing private export files. The current implementation uses explicit addresses and controlled delivery. Content negotiation and direct delivery from the web server are outside this version.
 

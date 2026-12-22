@@ -105,14 +105,16 @@ Edit a private copy of [configure.php](../examples/configure.php). Review the or
 
 ## Page selection
 
-The **Markdown-export** attribute is available in Concrete's page attributes. **Automatisk** (Automatic) is the default when no value is set. It follows Concrete's sitemap eligibility rules in site-wide mode. **Inkludera** (Include) can select a guest-readable published page outside the sitemap rules. **Exkludera** (Exclude) withholds the page from Markdown delivery and the index as soon as the change is published. The attribute applies only to Markdown. Guest permissions and publication checks still apply to every export. For configurations that retain the original pilot page, selecting **Automatisk** explicitly returns that page to the native sitemap rules.
+The **Markdown export** attribute is available in Concrete's page attributes. **Automatic** is the default when no value is set. It follows Concrete's sitemap eligibility rules in site-wide mode. **Include** can select a guest-readable published page outside the sitemap rules. **Exclude** withholds the page from Markdown delivery and the index as soon as the change is published. The attribute applies only to Markdown. Guest permissions and publication checks still apply to every export. For configurations that retain the original pilot page, selecting **Automatic** explicitly returns that page to the native sitemap rules.
 
 Choose the value in the individual page's properties and publish the change. The Dashboard screenshot shows the installed attribute definition for reference. Leave its global options in place.
 
 <details>
 <summary>View the page attribute definition in Concrete 9.5.7</summary>
 
-![Markdown-export attribute with Automatisk, Inkludera and Exkludera options](images/options.png)
+Earlier releases used Swedish labels. Upgrading keeps the existing option IDs and page choices. Concrete translates the English option values through its SelectAttributeValue context.
+
+![Legacy Markdown-export attribute with Automatisk, Inkludera and Exkludera options](images/options.png)
 
 </details>
 

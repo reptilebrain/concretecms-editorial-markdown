@@ -102,8 +102,24 @@ final class EditorialHtml
             throw new \RuntimeException('Invalid editorial HTML.');
         }
         $xpath = new DOMXPath($doc);
-        foreach (iterator_to_array($xpath->query('//script|//style|//link|//form|//button|//iframe|//object|//embed|//template|//noscript|//svg|//nav|//*[@hidden]|//*[@aria-hidden="true"]')) as $element) {
+        foreach (iterator_to_array($xpath->query('//script|//style|//link|//form|//button|//object|//embed|//template|//noscript|//svg|//nav|//*[@hidden]|//*[@aria-hidden="true"]')) as $element) {
             $element->parentNode?->removeChild($element);
+        }
+        foreach (iterator_to_array($xpath->query('//iframe')) as $frame) {
+            // Embed URLs may contain private player parameters. Keep only the public label.
+            $title = trim($frame->getAttribute('title') ?: $frame->getAttribute('aria-label'));
+            $notice = 'Embedded content' . ($title !== '' ? ': ' . $title : '') . ' (see original article)';
+            $frame->parentNode->replaceChild($doc->createTextNode($notice), $frame);
+        }
+        foreach (iterator_to_array($xpath->query('//dt|//dd')) as $entry) {
+            $group = $doc->createElement('div');
+            if ($entry->hasAttribute('id')) {
+                $group->setAttribute('id', $entry->getAttribute('id'));
+            }
+            while ($entry->firstChild) {
+                $group->appendChild($entry->firstChild);
+            }
+            $entry->parentNode->replaceChild($group, $entry);
         }
         foreach ($xpath->query('//concrete-picture') as $picture) {
             $image = $doc->createElement('img');
@@ -117,8 +133,12 @@ final class EditorialHtml
         foreach (iterator_to_array($xpath->query('//audio|//video')) as $media) {
             $source = $media->getAttribute('src') ?: $xpath->query('./source[@src]', $media)->item(0)?->getAttribute('src');
             $label = $media->getAttribute('aria-label') ?: ($media->getAttribute('title') ?: trim($media->textContent));
-            if (!$source || !$label) {
-                throw new \RuntimeException('Media needs a published description and link.');
+            if (trim($label) === '') {
+                $label = ucfirst($media->tagName);
+            }
+            if (trim((string) $source) === '') {
+                $media->parentNode->replaceChild($doc->createTextNode($label . ' (see original article)'), $media);
+                continue;
             }
             $link = $doc->createElement('a');
             $link->setAttribute('href', $source);
@@ -127,6 +147,9 @@ final class EditorialHtml
         }
         foreach ($xpath->query('//a[@href]|//img[@src]') as $element) {
             $attr = $element->tagName === 'a' ? 'href' : 'src';
+            if ($attr === 'href' && preg_match('~^tel:\+?[0-9][0-9.()\-]*(?:;ext=[0-9]+)?$~iD', $element->getAttribute('href'))) {
+                continue;
+            }
             $value = $this->resolve($element->getAttribute($attr), $attr === 'src' ? $figure : null);
             if ($value === '') {
                 $element->removeAttribute($attr);

@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.4.3
+
+Check direct route ownership, unsupported blocks, media conversion and preservation of page selections on upgrade. Verify both legacy and English exclusions before publishing.
+
 ## 0.4.2
 
 Check the package icon on fresh installation and upgrade from 0.4.1. Compare two independent builds using the pinned Composer version.
