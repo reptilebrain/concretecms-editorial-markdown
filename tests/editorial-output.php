@@ -111,7 +111,7 @@ namespace Concrete\Core\Page {
         }
         public function getAttribute(string $handle): string
         {
-            return $handle === 'writer' ? $this->attribute : '';
+            return in_array($handle, ['writer', 'editorial_markdown_export'], true) ? $this->attribute : '';
         }
         public function getCollectionUserID(): int
         {
@@ -206,6 +206,13 @@ namespace {
     }
     assertEditorialOutput($configured->invoke($source, new Page(), []) === '', 'Owner was exposed by default.');
 
+    $selected = new \ReflectionMethod($source, 'isSelected');
+    foreach (['Exkludera', 'Exclude'] as $choice) {
+        assertEditorialOutput(!$selected->invoke($source, new Page($choice), []), 'A saved exclusion was ignored.');
+    }
+    foreach (['Inkludera', 'Include'] as $choice) {
+        assertEditorialOutput($selected->invoke($source, new Page($choice), ['use_sitemap' => true]), 'A saved inclusion was ignored.');
+    }
     $sourceUrl = 'https://example.test/blog/sample';
     $html = new EditorialHtml($sourceUrl, 'https://example.test', ['creator' => 'editorial_creator']);
     $alt = str_repeat('This is the original editorial alternative text. ', 5) . 'The complete ending.';
@@ -294,5 +301,24 @@ namespace {
     assertEditorialOutput(str_contains($inline, 'alt="Editorial alt" title="Editorial title"'), 'Inline picture metadata was lost.');
     $data['author'] = '';
     assertEditorialOutput(!preg_match('/^By /m', EditorialHtml::markdown($data, $autoload)), 'Image credit was used as the article author.');
+    $data['blocks'] = [[1, 'content', $html->content(
+        '<iframe title="Guest talk" src="https://example.test/player?private=1"></iframe>'
+        . '<iframe hidden title="Hidden"></iframe><p><a href="tel:+4612345678">Call</a></p>'
+        . '<dl><dt>Term</dt><dd>Definition</dd><dd>Second definition</dd></dl>'
+        . '<video src="/film.mp4"></video><audio><source src="/track.mp3"></audio>'
+        . '<video title="Recording"></video><p>End of article.</p>',
+    )]];
+    $media = EditorialHtml::markdown($data, $autoload);
+    foreach (['Guest talk', 'tel:+4612345678', "Term\n\nDefinition\n\nSecond definition", '[Video](https://example.test/film.mp4)', '[Audio](https://example.test/track.mp3)', 'Recording', 'End of article.'] as $expected) {
+        assertEditorialOutput(str_contains($media, $expected), 'Missing converted content: ' . $expected);
+    }
+    assertEditorialOutput(!str_contains($media, 'private=1') && !str_contains($media, 'Hidden'), 'Unexpected embed data.');
+    Checker::$allowed = false;
+    try {
+        $html->content('<video src="{CCM:FID_12}"></video>');
+        throw new RuntimeException('An unlabelled video bypassed file permissions.');
+    } catch (EditorialFileUnavailable) {
+        // The fallback label must not change file access.
+    }
     echo "Editorial output regressions passed.\n";
 }

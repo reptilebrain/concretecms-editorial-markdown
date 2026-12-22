@@ -43,7 +43,9 @@ if ($action === 'discovery-cache') {
     return 0;
 }
 app()->instance(User::class, User::getByUserID(USER_SUPER_ID));
-$selections = ['automatic' => 'Automatisk', 'included' => 'Inkludera', 'excluded' => 'Exkludera'];
+$selections = $action === 'before-upgrade'
+    ? ['automatic' => 'Automatisk', 'included' => 'Inkludera', 'excluded' => 'Exkludera']
+    : ['automatic' => 'Automatic', 'included' => 'Include', 'excluded' => 'Exclude'];
 $db = app(\Concrete\Core\Database\Connection\Connection::class);
 if (in_array($action, ['clean-install', 'reinstalled', 'uninstalled', 'after-upgrade', 'before-upgrade'], true)) {
     $expected = in_array($action, ['uninstalled', 'before-upgrade'], true) ? 0 : 5;
@@ -231,6 +233,23 @@ if ($action === 'queue') {
     return 0;
 }
 if ($action === 'dashboard-retained') {
+    $router = app(\Concrete\Core\Routing\RouterInterface::class);
+    $router->addRoute(new \Concrete\Core\Routing\Route('/other.md'));
+    $router->addRoute(new \Concrete\Core\Routing\Route('/submit.md', [], [], [], '', [], ['POST']));
+    $delegate = new class implements \Concrete\Core\Http\Middleware\DelegateInterface {
+        public function next(\Symfony\Component\HttpFoundation\Request $request)
+        {
+            return new \Symfony\Component\HttpFoundation\Response('Another package');
+        }
+    };
+    $middleware = app(\Concrete\Package\EditorialMarkdown\Src\ExportMiddleware::class);
+    foreach (['/submit.md' => 200, '/other.md' => 200, '/other.md?utm=example' => 200, '/example.md' => 404, '/example.md?utm=example' => 404] as $path => $status) {
+        $request = \Symfony\Component\HttpFoundation\Request::create($origin . $path);
+        $response = $middleware->process($request, $delegate);
+        if ($response->getStatusCode() !== $status || ($status === 200 && $response->getContent() !== 'Another package')) {
+            throw new RuntimeException('Incorrect direct route ownership for ' . $path);
+        }
+    }
     $repository = app('config/database');
     $settings = $repository->get('editorial_markdown::pilot');
     $settings['retain_original_pilot'] = true;
@@ -268,7 +287,7 @@ if ($action === 'dashboard-edit') {
 }
 if ($action === 'dashboard-exclude' || $action === 'dashboard-restore') {
     $example = Page::getByPath('/example');
-    $example->setAttribute('editorial_markdown_export', $action === 'dashboard-exclude' ? 'Exkludera' : 'Automatisk');
+    $example->setAttribute('editorial_markdown_export', $action === 'dashboard-exclude' ? 'Exclude' : 'Automatic');
     $example->getVersionObject()->approve();
     return 0;
 }

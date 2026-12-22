@@ -2,6 +2,14 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## 0.4.3 - Unreleased
+
+### Fixed
+
+- Respect existing Concrete routes before applying direct Markdown request restrictions.
+- Preserve telephone links and separate definition list entries. Mark embedded frames and handle missing audio and video labels.
+- Use English page selection options and migrate legacy labels without changing saved choices.
+
 ## 0.4.2 - 2026-12-20
 
 ### Added

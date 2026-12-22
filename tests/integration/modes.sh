@@ -67,6 +67,8 @@ for backend in cli fpm; do
     save_mode direct "$backend" 0
     if [[ $backend == fpm ]]; then php /suite/web-fpm.php '/index.php?editorial_markdown=example.md'; fi
     curl -fsS "$url" | grep -q 'Dashboard sample.'
+    test "$(curl -sS -o /dev/null -w '%{http_code}' "$url?utm=example")" = 404
+    test "$(curl -sS -b "$jar" -o /dev/null -w '%{http_code}' "$url")" = 404
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$catalog")" = 404
     save_mode direct "$backend"
     curl -fsS "$catalog" | grep -q 'Second'
