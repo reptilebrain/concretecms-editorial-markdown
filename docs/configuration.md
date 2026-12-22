@@ -151,6 +151,12 @@ New Dashboard configurations start in tolerant mode. Existing configurations wit
 
 Permission checks precede both omission and explicit ignores. Failed checks, unavailable required files, broken converter mappings and conversion exceptions still withhold the document. Explicitly ignored blocks such as Page Title and Legacy Form do not receive notices. Custom views of these additional blocks and randomly ordered Page Lists follow the unsupported block policy unless you register a converter.
 
+The standard HTML block accepts a limited set of static markup. Use balanced tags for paragraphs, headings, lists, quotes, code, emphasis, links and plain div or span wrappers. Line breaks can use `<br>` or `<br/>`. Use XML-compatible character references such as `&amp;` or numeric references. The converter also accepts `&nbsp;`. Only links can have an attribute, a quoted `href`. Native Concrete page and file references go through the same guest checks as Content blocks.
+
+If any part contains unsupported markup, the entire HTML block follows the selected policy. Examples include scripts, forms, embeds, comments, images, classes, styles and hidden elements. Use an Image block for images or register a reviewed converter for custom HTML. Dashboard applies the same markup checks when reporting unsupported blocks.
+
+Search is skipped by default after checking block access. It produces no omission notice and cannot qualify a page on its own. An explicit `block_converters` mapping for `search` overrides the default. An explicit `ignored_blocks` entry always takes precedence. Custom blocks retain their existing mappings and fallback policy.
+
 Google Map links to Google Maps using the coordinates exposed by the standard template. The link uses the public title or “Google Maps” when no title is set. The converter makes no external requests and omits the saved address. Horizontal Rule becomes a Markdown thematic break. Separators alone do not qualify a page for export.
 
 Page List uses the first batch of guest-visible entries and respects the name, description and truncation settings. It skips aliases and explicitly excluded pages. A change to a listed page can invalidate a stored document containing the list. That document may return 404 until a background export refreshes it. Rebuild stored exports after upgrading.

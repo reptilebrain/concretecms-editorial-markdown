@@ -238,7 +238,13 @@ final class ArticleSource
             ?? $settings['areas'];
     }
 
-    private function converter(Block $block, string $type, array $settings): ?string
+    private function ignored(string $type, array $settings): bool
+    {
+        return in_array($type, $settings['ignored_blocks'] ?? [], true)
+            || ($type === 'search' && !array_key_exists($type, $settings['block_converters'] ?? []));
+    }
+
+    private function converter(Block $block, string $type, array $settings): string|StaticHtmlConverter|null
     {
         if (array_key_exists($type, $settings['block_converters'] ?? [])) {
             return $settings['block_converters'][$type] ?? '';
@@ -246,6 +252,7 @@ final class ArticleSource
         $class = match ($type) {
             'faq', 'youtube', 'file', 'feature', 'testimonial', 'google_map', 'horizontal_rule' => CoreBlockConverter::class,
             'page_list' => PageListConverter::class,
+            'html' => StaticHtmlConverter::class,
             default => null,
         };
         if (!$class) {
@@ -255,6 +262,9 @@ final class ArticleSource
         $view = (new BlockViewTemplate($block))->getTemplate();
         if (!$view || !realpath($view) || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
             return null;
+        }
+        if ($type === 'html') {
+            return StaticHtmlConverter::fromHtml((string) $block->getController()->content);
         }
         if ($type === 'page_list' && $block->getController()->orderBy === 'random') {
             return null;
@@ -309,7 +319,7 @@ final class ArticleSource
         }
         foreach ($area->getAreaBlocksArray($page) as $block) {
             $type = $block->getBlockTypeHandle();
-            if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+            if ($this->ignored($type, $settings)) {
                 continue;
             }
             $block->setBlockAreaObject($area);
@@ -338,7 +348,7 @@ final class ArticleSource
             if ($type === 'page_title' && $author === '') {
                 $author = $this->publicByline($page, $block);
             }
-            if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+            if ($this->ignored($type, $settings)) {
                 continue;
             }
             if ($type === 'core_container' || $type === 'core_area_layout') {
@@ -356,8 +366,8 @@ final class ArticleSource
             } elseif ($type === 'image') {
                 $html = $parser->imageBlock($this->controllerFor($block, $type, $area));
             } else {
-                $class = $this->converter($block, $type, $settings);
-                if ($class === null) {
+                $converter = $this->converter($block, $type, $settings);
+                if ($converter === null) {
                     if (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') {
                         // A policy decision cannot be resolved by retrying the same job.
                         return false;
@@ -366,13 +376,19 @@ final class ArticleSource
                     $inputs[] = [$block->getBlockID(), $type, null];
                     continue;
                 }
-                if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
-                    require_once $settings['adapter_autoload'];
+                if (is_string($converter)) {
+                    $class = $converter;
+                    if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
+                        require_once $settings['adapter_autoload'];
+                    }
+                    if (!$class || !is_subclass_of($class, BlockConverter::class)) {
+                        throw new \RuntimeException('Unsupported editorial block: ' . $type);
+                    }
+                    $converter = app($class);
+                } else {
+                    $class = $converter::class;
                 }
-                if (!$class || !is_subclass_of($class, BlockConverter::class)) {
-                    throw new \RuntimeException('Unsupported editorial block: ' . $type);
-                }
-                $html = app($class)->convert($block, $parser);
+                $html = $converter->convert($block, $parser);
                 $adapterHashes[$type] = hash_file('sha256', (new \ReflectionClass($class))->getFileName());
             }
             if ($html !== '') {

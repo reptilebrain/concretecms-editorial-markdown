@@ -285,7 +285,9 @@ if ($action === 'dashboard-unsupported') {
     $second->addBlock(BlockType::getByHandle('google_map'), 'Main', [
         'title' => 'Workshop', 'location' => 'Saved address', 'latitude' => 0, 'longitude' => -12.5,
     ]);
-    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Unmapped HTML</p>']);
+    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static HTML</p>']);
+    $second->addBlock(BlockType::getByHandle('search'), 'Main', ['title' => 'Search widget']);
+    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Unmapped HTML</p><form></form>']);
     $second->getVersionObject()->approve();
     return 0;
 }

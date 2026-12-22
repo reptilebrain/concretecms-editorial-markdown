@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Convert simple static HTML blocks and report unsupported markup in Dashboard. Skip Search by default while retaining guest permission checks and explicit converters.
 - Convert standard FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule blocks without site configuration. Review previously withheld pages before upgrading.
 - Choose tolerant or strict handling of unmapped blocks in Dashboard. New configurations keep readable sections with omission notices. Existing configurations retain strict behavior.
 - Review unsupported blocks in Dashboard and check affected Markdown documents as a guest.

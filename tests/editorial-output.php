@@ -176,6 +176,7 @@ namespace {
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
+    use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
 
     if ($argc > 2) {
         fwrite(STDERR, "Usage: php tests/editorial-output.php [/path/to/Concrete/vendor/autoload.php]\n");
@@ -188,6 +189,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
 
@@ -369,6 +371,43 @@ namespace {
     assertEditorialOutput($lookup->invoke($source, $custom, 'feature', []) === null, 'Custom views require review.');
     $settings = ['block_converters' => ['feature' => 'SiteConverter']];
     assertEditorialOutput($lookup->invoke($source, $custom, 'feature', $settings) === 'SiteConverter', 'Custom mapping lost precedence.');
+
+    $ignored = new ReflectionMethod($source, 'ignored');
+    assertEditorialOutput($ignored->invoke($source, 'search', ['ignored_blocks' => ['form']]), 'Search should be ignored by default.');
+    assertEditorialOutput(!$ignored->invoke($source, 'company_spec', []), 'Custom block ignored by default.');
+    $settings = ['block_converters' => ['html' => 'SiteHtml', 'search' => 'SiteSearch']];
+    assertEditorialOutput(!$ignored->invoke($source, 'search', $settings), 'Explicit search converter ignored.');
+    assertEditorialOutput($ignored->invoke($source, 'search', ['ignored_blocks' => ['search']] + $settings), 'Explicit ignore lost precedence.');
+    assertEditorialOutput($lookup->invoke($source, $custom, 'html', $settings) === 'SiteHtml', 'HTML mapping lost precedence.');
+    assertEditorialOutput($lookup->invoke($source, $custom, 'html', []) === null, 'Custom HTML template accepted.');
+    $fragment = '<h2>Guide</h2><p>Steel &amp; wood<br>Size</p><ul><li><a href="/sizes">Specs</a></li></ul>';
+    $adapter = StaticHtmlConverter::fromHtml($fragment);
+    $data['blocks'] = [[1, 'html', $adapter->convert($custom, $html)]];
+    $static = EditorialHtml::markdown($data, $autoload);
+    foreach (['## Guide', 'Steel', 'Size', '[Specs](https://example.test/sizes)'] as $label) {
+        assertEditorialOutput(str_contains($static, $label), 'Static HTML lost ' . $label);
+    }
+    assertEditorialOutput(StaticHtmlConverter::fromHtml('<p>&nbsp;</p>')->convert($custom, $html) === '', 'Empty HTML counted as content.');
+    foreach ([
+        '<script>hidden</script>', '<form></form>', '<iframe></iframe>', '<style>p{display:none}</style>',
+        '<p hidden="hidden">Hidden</p>', '<div class="private">Private</div>', '<span aria-hidden="true">Hidden</span>',
+        '<p onclick="go()">Run</p>', '<p style="display:none">Hidden</p>', '<template>Text</template>',
+        '<a href="java&#115;cript:go()">Run</a>', '<!-- note -->', '<p>Unclosed', '<svg/>', '<img src="/test.jpg">',
+        '<!DOCTYPE html>', '<?example test?>',
+    ] as $unsafe) {
+        assertEditorialOutput(StaticHtmlConverter::fromHtml('<p>Before</p>' . $unsafe) === null, 'Mixed HTML accepted.');
+    }
+    $download = StaticHtmlConverter::fromHtml('<a href="{CCM:FID_DL_12}">Guide</a>');
+    assertEditorialOutput(str_contains($download->convert($custom, $html), 'original.jpg'), 'Native HTML file link lost.');
+    Checker::$allowed = false;
+    try {
+        $download->convert($custom, $html);
+        throw new RuntimeException('Restricted HTML download exported.');
+    } catch (EditorialFileUnavailable) {
+        // File failures must still withhold the page.
+    } finally {
+        Checker::$allowed = true;
+    }
 
     $pageList = new Block($core . '/blocks/page_list/view.php', 'page_list', (object) ['orderBy' => 'random']);
     assertEditorialOutput($lookup->invoke($source, $pageList, 'page_list', []) === null, 'Random lists require a custom converter.');

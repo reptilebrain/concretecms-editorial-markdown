@@ -194,7 +194,8 @@ curl -fsS "$second" -o "$test_dir/partial"
 grep -Fq 'Second sample.' "$test_dir/partial"
 grep -Fxq -- '---' "$test_dir/partial"
 grep -Fq '[Workshop](https://www.google.com/maps/search/?api=1&query=0%2C-12.5)' "$test_dir/partial"
-if grep -Eq 'Saved address|Unmapped HTML' "$test_dir/partial"; then exit 1; fi
+grep -Fq 'Static HTML' "$test_dir/partial"
+if grep -Eq 'Saved address|Unmapped HTML|Search widget' "$test_dir/partial"; then exit 1; fi
 grep -Fq '> Some content is only available on the original page.' "$test_dir/partial"
 for policy in strict tolerant; do
     ui "$settings"
