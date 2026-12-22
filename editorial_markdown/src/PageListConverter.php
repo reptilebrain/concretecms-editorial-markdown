@@ -29,16 +29,35 @@ final class PageListConverter implements BlockConverter
         }
         $items = [];
         foreach ($pages as $page) {
-            if (!$page->isActive() || !(new Checker($page))->canViewPage()) {
+            if (!$page->isActive() || $page->isAliasPageOrExternalLink() || $page->isInTrash()
+                || !$page->getVersionObject()?->isApprovedNow() || !(new Checker($page))->canViewPage()) {
+                continue;
+            }
+            $selection = (string) $page->getAttribute(ArticleSource::SELECTION_ATTRIBUTE);
+            if ((ArticleSource::LEGACY_OPTIONS[$selection] ?? $selection) === 'Exclude') {
                 continue;
             }
             $url = rtrim((string) $page->getSite()->getSiteCanonicalURL(), '/') . ($page->getCollectionPath() ?: '/');
-            $item = '<a href="' . h($url) . '">' . h($page->getCollectionName()) . '</a>';
-            if ($controller->includeDescription && $page->getCollectionDescription()) {
-                $item .= ' — ' . h($page->getCollectionDescription());
+            $fields = [];
+            if ($controller->includeName) {
+                $fields[] = '<a href="' . h($url) . '">' . h($page->getCollectionName()) . '</a>';
             }
-            $items[] = '<li>' . $item . '</li>';
+            if ($controller->includeDescription && $page->getCollectionDescription()) {
+                $description = $page->getCollectionDescription();
+                if ($controller->truncateSummaries) {
+                    $description = app('helper/text')->wordSafeShortText($description, $controller->truncateChars);
+                }
+                $fields[] = h($description);
+            }
+            if (!$controller->includeName && $controller->useButtonForLink && $controller->buttonLinkText) {
+                $fields[] = '<a href="' . h($url) . '">' . h($controller->buttonLinkText) . '</a>';
+            }
+            if ($fields) {
+                $items[] = '<li>' . implode(' — ', $fields) . '</li>';
+            }
         }
-        return $items ? $html->content('<ul>' . implode('', $items) . '</ul>') : '';
+        $title = $controller->pageListTitle ? '<h3>' . h($controller->pageListTitle) . '</h3>' : '';
+        $list = $items ? '<ul>' . implode('', $items) . '</ul>' : '';
+        return $html->content($title . $list);
     }
 }

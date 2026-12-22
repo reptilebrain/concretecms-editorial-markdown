@@ -79,10 +79,40 @@ namespace Concrete\Core\Permission {
     }
 }
 
+namespace Concrete\Core\Database\Connection {
+    final class Connection
+    {
+        public function fetchAllAssociative(string $query, array $parameters): array
+        {
+            if ($parameters !== [17] || !str_contains($query, 'btFaqEntries')) {
+                throw new \LogicException('Unexpected FAQ query.');
+            }
+            return [
+                ['title' => 'First question', 'description' => '<p>Answer</p>'],
+                ['title' => '', 'linkTitle' => 'Guide', 'description' => '<a href="{CCM:FID_DL_12}">Download</a>'],
+            ];
+        }
+    }
+}
+
 namespace Concrete\Core\Block {
     final class Block
     {
-        public function __construct(public readonly string $template) {}
+        public function __construct(public readonly string $template, private string $handle = '', private ?object $controller = null) {}
+        public function getBlockID(): int
+        {
+            return 17;
+        }
+
+        public function getBlockTypeHandle(): string
+        {
+            return $this->handle;
+        }
+        public function getController(): object
+        {
+            return $this->controller;
+        }
+
         public function getBlockFilename(): string
         {
             return 'byline.php';
@@ -137,10 +167,12 @@ namespace Concrete\Core\User {
 
 namespace {
     use Concrete\Core\Block\Block;
+    use Concrete\Core\Database\Connection\Connection;
     use Concrete\Core\Page\Page;
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
+    use Concrete\Package\EditorialMarkdown\Src\CoreBlockConverter;
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
@@ -154,6 +186,8 @@ namespace {
     $autoload = dirname(__DIR__) . '/dependencies/vendor/autoload.php';
     require_once $argv[1] ?? $autoload;
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
 
@@ -176,8 +210,11 @@ namespace {
         }
     }
 
-    function app(string $class): UserInfoRepository
+    function app(string $class): UserInfoRepository|Connection
     {
+        if ($class === Connection::class) {
+            return new Connection();
+        }
         if ($class !== UserInfoRepository::class) {
             throw new \RuntimeException('Unexpected fixture dependency.');
         }
@@ -327,7 +364,67 @@ namespace {
         assertEditorialOutput(str_contains($media, $expected), 'Missing converted content: ' . $expected);
     }
     assertEditorialOutput(!str_contains($media, 'private=1') && !str_contains($media, 'Hidden'), 'Unexpected embed data.');
+    $lookup = new ReflectionMethod($source, 'converter');
+    $custom = new Block(__FILE__);
+    assertEditorialOutput($lookup->invoke($source, $custom, 'feature', []) === null, 'Custom views require review.');
+    $settings = ['block_converters' => ['feature' => 'SiteConverter']];
+    assertEditorialOutput($lookup->invoke($source, $custom, 'feature', $settings) === 'SiteConverter', 'Custom mapping lost precedence.');
+
+    $pageList = new Block($core . '/blocks/page_list/view.php', 'page_list', (object) ['orderBy' => 'random']);
+    assertEditorialOutput($lookup->invoke($source, $pageList, 'page_list', []) === null, 'Random lists require a custom converter.');
+
+    $controller = new class {
+        public array $values = ['videoID' => 'Example0001', 'title' => 'Film & notes'];
+        public object $record;
+        public function getBlockControllerData(): object
+        {
+            return $this->record;
+        }
+        public function getFileID(): int
+        {
+            return 12;
+        }
+        public function getLinkText(): string
+        {
+            return 'Guide';
+        }
+        public function view(): void {}
+        public function get(string $key): ?string
+        {
+            return $this->values[$key] ?? null;
+        }
+    };
+    $convert = static fn(string $handle) => (new CoreBlockConverter())->convert(new Block('', $handle, $controller), $html);
+    assertEditorialOutput(str_contains($convert('youtube'), 'watch?v=Example0001'), 'Video link missing.');
+    $controller->values['playListID'] = 'PL_123';
+    assertEditorialOutput(str_contains($convert('youtube'), 'playlist?list=PL_123'), 'Playlist link missing.');
+    $controller->values = ['videoID' => 'Example0001&tracking=1'];
+    try {
+        $convert('youtube');
+        throw new LogicException('Invalid video identifier accepted.');
+    } catch (RuntimeException) {
+        // Only canonical video IDs are accepted.
+    }
+    $controller->record = (object) [
+        'titleFormat' => 'script', 'title' => 'Service', 'externalLink' => 'javascript:alert(1)',
+        'fID' => 0, 'paragraph' => 'Workshop', 'name' => 'Sam', 'position' => '', 'company' => 'Hidden', 'awardImageID' => 0,
+    ];
+    $feature = $convert('feature');
+    assertEditorialOutput(str_contains($feature, 'Service') && !str_contains($feature, 'script'), 'Unsafe feature markup.');
+    assertEditorialOutput(!str_contains($convert('testimonial'), 'Hidden'), 'Hidden company exposed.');
+    assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
+    $faq = $convert('faq');
+    assertEditorialOutput(str_contains($faq, 'First question') && str_contains($faq, 'Guide') && str_contains($faq, 'original.jpg'), 'FAQ content missing.');
+    $controller->record->fID = 12;
     Checker::$allowed = false;
+    foreach (['feature', 'testimonial', 'file', 'faq'] as $handle) {
+        try {
+            $convert($handle);
+            throw new RuntimeException('Restricted file exported for ' . $handle);
+        } catch (EditorialFileUnavailable) {
+            // All native file references require guest access.
+        }
+    }
     try {
         $html->content('<video src="{CCM:FID_12}"></video>');
         throw new RuntimeException('An unlabelled video bypassed file permissions.');

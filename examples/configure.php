@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
 use Concrete\Package\EditorialMarkdown\Src\PageAttributeConverter;
-use Concrete\Package\EditorialMarkdown\Src\PageListConverter;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
@@ -21,7 +20,6 @@ $settings = [
     ],
     'ignored_blocks' => ['page_title', 'form'],
     'block_converters' => [
-        'page_list' => PageListConverter::class,
         'page_attribute_display' => PageAttributeConverter::class,
     ],
     'attribute_profiles' => [

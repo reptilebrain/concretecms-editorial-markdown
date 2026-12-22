@@ -1,6 +1,6 @@
 # Block adapters
 
-Use a converter for a custom editorial block after reviewing what a guest can see. Register the block handle in `block_converters` and load trusted classes via `adapter_autoload` if needed. The [example configuration](../examples/configure.php) registers the native Page List and Page Attribute Display converters.
+Use a converter for a custom editorial block after reviewing what a guest can see. Register the block handle in `block_converters` and load trusted classes via `adapter_autoload` if needed. The [example configuration](../examples/configure.php) registers the Page Attribute Display converter. Standard Page Lists already have a converter. Check what custom templates display before opting them in.
 
 A converter implements `Concrete\Package\EditorialMarkdown\Src\BlockConverter`. The following method assumes that the block exposes a public plain-text caption.
 

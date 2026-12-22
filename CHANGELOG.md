@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Convert standard FAQ, YouTube, File, Page List, Feature and Testimonial blocks without site configuration. Review previously withheld pages before upgrading.
 - Choose tolerant or strict handling of unmapped blocks in Dashboard. New configurations keep readable sections with omission notices. Existing configurations retain strict behavior.
 - Review unsupported blocks in Dashboard and check affected Markdown documents as a guest.
 

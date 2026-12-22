@@ -238,11 +238,28 @@ final class ArticleSource
             ?? $settings['areas'];
     }
 
-    private function unmapped($type, array $settings): bool
+    private function converter(Block $block, string $type, array $settings): ?string
     {
-        return is_string($type) && $type !== ''
-            && !in_array($type, ['content', 'image', 'core_container', 'core_area_layout'], true)
-            && !array_key_exists($type, $settings['block_converters'] ?? []);
+        if (array_key_exists($type, $settings['block_converters'] ?? [])) {
+            return $settings['block_converters'][$type] ?? '';
+        }
+        $class = match ($type) {
+            'faq', 'youtube', 'file', 'feature', 'testimonial' => CoreBlockConverter::class,
+            'page_list' => PageListConverter::class,
+            default => null,
+        };
+        if (!$class) {
+            return null;
+        }
+        // Custom views may deliberately withhold fields shown by the default template.
+        $view = (new BlockViewTemplate($block))->getTemplate();
+        if (!$view || !realpath($view) || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+            return null;
+        }
+        if ($type === 'page_list' && $block->getController()->orderBy === 'random') {
+            return null;
+        }
+        return $class;
     }
 
     private function childHandles(string $type, object $controller): array
@@ -295,10 +312,11 @@ final class ArticleSource
             if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
                 continue;
             }
-            if ($this->unmapped($type, $settings)) {
+            $block->setBlockAreaObject($area);
+            if (!in_array($type, ['content', 'image', 'core_area_layout', 'core_container'], true)
+                && $this->converter($block, $type, $settings) === null) {
                 $missing[$type] ??= $block->getBlockTypeObject()?->getBlockTypeName() ?: $type;
             } elseif ($type === 'core_container' || $type === 'core_area_layout') {
-                $block->setBlockAreaObject($area);
                 foreach ($this->childHandles($type, $this->controllerFor($block, $type, $area)) as $child) {
                     $this->inspectArea($page, $handle . ' : ' . $child, $settings, $missing, $depth + 1);
                 }
@@ -323,18 +341,8 @@ final class ArticleSource
             if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
                 continue;
             }
-            if ($this->unmapped($type, $settings)) {
-                if (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') {
-                    // A policy decision cannot be resolved by retrying the same job.
-                    return false;
-                }
-                // Keep placement and dependency tracking without rendering unknown code.
-                $inputs[] = [$block->getBlockID(), $type, null];
-                continue;
-            }
-            $controller = $this->controllerFor($block, $type, $area);
             if ($type === 'core_container' || $type === 'core_area_layout') {
-                $handles = $this->childHandles($type, $controller);
+                $handles = $this->childHandles($type, $this->controllerFor($block, $type, $area));
                 foreach ($handles as $handle) {
                     $child = Area::get($page, $area->getAreaHandle() . ' : ' . $handle);
                     if ($child && !$this->readArea($page, $child, $settings, $parser, $inputs, $adapterHashes, $author, $depth + 1)) {
@@ -344,11 +352,20 @@ final class ArticleSource
                 continue;
             }
             if ($type === 'content') {
-                $html = $parser->content((string) $controller->content);
+                $html = $parser->content((string) $this->controllerFor($block, $type, $area)->content);
             } elseif ($type === 'image') {
-                $html = $parser->imageBlock($controller);
+                $html = $parser->imageBlock($this->controllerFor($block, $type, $area));
             } else {
-                $class = $settings['block_converters'][$type] ?? null;
+                $class = $this->converter($block, $type, $settings);
+                if ($class === null) {
+                    if (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') {
+                        // A policy decision cannot be resolved by retrying the same job.
+                        return false;
+                    }
+                    // Keep placement and dependency tracking without rendering unknown code.
+                    $inputs[] = [$block->getBlockID(), $type, null];
+                    continue;
+                }
                 if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
                     require_once $settings['adapter_autoload'];
                 }
