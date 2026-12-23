@@ -1,5 +1,5 @@
-Inputs 4ea5dcfb46a3fa2a2b73a2c76a9fb34c403f513d58351c58a521bc6420d73730
-Tested 2026-12-22
+Inputs 712d9e2bb2ef9588a0e910f5b7060b1ad732d0eb11a6adb7cee1e092736bdc39
+Tested 2026-12-23
 Core 9.5.5 e2fa77174ad2af211878add813f054d5097faf36 reports 9.5.5
 Editorial output regressions passed.
 Core 9.5.6 68e0ace9665a94d3b321fcbdc7db6cb4f3943570 reports 9.5.5
@@ -10,6 +10,7 @@ Core 9.5.8 a7025bf9464c79018febbc6395f3bacf88873d81 reports 9.5.8
 Editorial output regressions passed.
 Composer 9.5.5 e2fa77174ad2af211878add813f054d5097faf36 PHP 8.4.27
 PASS: Full-page cache, fresh discovery and immediate guest revocation.
+PASS: Unsupported block policy and direct catalogue consistency.
 PASS: Direct catalogue, cursors, guest access, alternate links and search exclusion.
 PASS: Direct edit, exclusion and restoration without a worker.
 PASS: Dashboard delivery modes on cli host.
@@ -31,6 +32,7 @@ PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays dis
 PASS: Concrete 9.5.5 (e2fa77174ad2af211878add813f054d5097faf36)
 Composer 9.5.6 68e0ace9665a94d3b321fcbdc7db6cb4f3943570 PHP 8.4.27
 PASS: Full-page cache, fresh discovery and immediate guest revocation.
+PASS: Unsupported block policy and direct catalogue consistency.
 PASS: Direct catalogue, cursors, guest access, alternate links and search exclusion.
 PASS: Direct edit, exclusion and restoration without a worker.
 PASS: Dashboard delivery modes on cli host.
@@ -52,6 +54,7 @@ PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays dis
 PASS: Concrete 9.5.6 (68e0ace9665a94d3b321fcbdc7db6cb4f3943570)
 Composer 9.5.7 87f77e15d6a69c689da3f5e4c5af549ae3db2e4c PHP 8.4.27
 PASS: Full-page cache, fresh discovery and immediate guest revocation.
+PASS: Unsupported block policy and direct catalogue consistency.
 PASS: Direct catalogue, cursors, guest access, alternate links and search exclusion.
 PASS: Direct edit, exclusion and restoration without a worker.
 PASS: Dashboard delivery modes on cli host.
@@ -73,6 +76,7 @@ PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays dis
 PASS: Concrete 9.5.7 (87f77e15d6a69c689da3f5e4c5af549ae3db2e4c)
 Composer 9.5.8 a7025bf9464c79018febbc6395f3bacf88873d81 PHP 8.4.27
 PASS: Full-page cache, fresh discovery and immediate guest revocation.
+PASS: Unsupported block policy and direct catalogue consistency.
 PASS: Direct catalogue, cursors, guest access, alternate links and search exclusion.
 PASS: Direct edit, exclusion and restoration without a worker.
 PASS: Dashboard delivery modes on cli host.

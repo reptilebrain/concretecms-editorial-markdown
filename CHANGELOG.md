@@ -2,6 +2,21 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+## 0.5.0 - 2026-12-23
+
+### Added
+
+- Convert simple static HTML blocks and report unsupported markup in Dashboard. Skip Search by default while retaining guest permission checks and explicit converters.
+- Convert standard FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule blocks without site configuration. Review previously withheld pages before upgrading.
+- Choose tolerant or strict handling of unmapped blocks in Dashboard. New configurations keep readable sections with omission notices. Existing configurations retain strict behavior.
+- Review unsupported blocks in Dashboard and check affected Markdown documents as a guest.
+
+### Fixed
+
+- Treat strict-mode exclusions as ineligible pages so workers avoid retrying them as conversion failures.
+
 ## 0.4.3 - 2026-12-22
 
 ### Fixed

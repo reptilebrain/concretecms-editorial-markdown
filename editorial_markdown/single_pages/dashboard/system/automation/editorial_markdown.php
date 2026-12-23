@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
+
 defined('C5_EXECUTE') or die('Access Denied.');
 
 $direct = $settings['delivery'] === 'direct';
@@ -11,7 +13,7 @@ $verifierLabels = ['cli' => t('PHP CLI'), 'fpm' => t('Dedicated PHP-FPM pool')];
 $enabled = (bool) $settings['enabled'];
 $healthy = !in_array(false, $checks, true);
 $failed = (int) ($queue['counts']['failed'] ?? 0);
-$expanded = !$healthy || !empty($queueUnavailable) || $failed || !empty($queue['after']) || !empty($queue['failedOnly']);
+$expanded = isset($review) || !$healthy || !empty($queueUnavailable) || $failed || !empty($queue['after']) || !empty($queue['failedOnly']);
 $copy = static function (string $id, string $label): void {
     ?>
     <button type="button" class="btn btn-sm btn-outline-secondary" hidden
@@ -73,6 +75,14 @@ $copy = static function (string $id, string $label): void {
             <?php if (app('config')->get('concrete.cache.pages')) { ?>
                 <p class="alert alert-warning"><?= t('Full-page caching is on. Pages served from the cache skip this link. To show it consistently on a specific page, turn off full-page caching for that page and clear its cached copy.') ?></p>
             <?php } ?>
+        </div>
+        <div class="mb-3">
+            <?= $form->label('unsupported_blocks', t('When a block cannot be converted to Markdown')) ?>
+            <?= $form->select('unsupported_blocks', [
+                'tolerant' => t('Keep the rest of the page and mark missing content (tolerant)'),
+                'strict' => t('Withhold the entire page (strict)'),
+            ], $settings['unsupported_blocks'] ?? 'strict') ?>
+            <p class="form-text"><?= t('This applies to blocks without a converter. Access restrictions and conversion errors still stop publication. A notice alone cannot be published.') ?></p>
         </div>
         <h3><?= t('Content updates') ?></h3>
         <?php if (!empty($settings['use_sitemap'])) { ?>
@@ -180,6 +190,49 @@ $copy = static function (string $id, string $label): void {
 </section>
 <details class="border rounded p-3" <?= $expanded ? 'open' : '' ?>>
     <summary class="h4"><?= t('Diagnostics') ?></summary>
+    <h4 class="mt-3" id="block-review"><?= t('Blocks without Markdown support') ?></h4>
+    <p><?= t('Check up to 25 pages at a time using saved settings. The report lists affected pages and checks their Markdown as a signed-out visitor.') ?></p>
+    <?php if (isset($review)) { ?>
+        <p><?= t('Pages scanned: %d. Pages with unsupported blocks: %d.', $review['count'], count($review['items'])) ?></p>
+        <?php if ($review['errors']) { ?>
+            <p class="alert alert-warning"><?= t('Could not inspect %d pages.', $review['errors']) ?></p>
+        <?php } ?>
+        <?php if ($review['items']) { ?>
+            <div class="table-responsive">
+                <table class="table" aria-labelledby="block-review" data-omission="<?= h(EditorialHtml::OMISSION) ?>"
+                    data-partial="<?= h(t('Partially converted')) ?>" data-unavailable="<?= h(t('Unavailable to visitors')) ?>"
+                    data-other="<?= h(t('No omission notice found')) ?>">
+                    <thead><tr><th><?= t('Page') ?></th><th><?= t('Unsupported blocks') ?></th><th><?= t('Markdown for visitors') ?></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($review['items'] as $item) { ?>
+                        <tr>
+                            <td><?= h($item['name']) ?><br><small><?= h($item['path']) ?></small></td>
+                            <td>
+                                <?php foreach ($item['blocks'] as $handle => $name) { ?>
+                                    <div><?= h($name) ?> <code><?= h($handle) ?></code></div>
+                                <?php } ?>
+                            </td>
+                            <?php if (!$enabled || !$pagesEnabled) { ?>
+                                <td><?= t('Markdown is off') ?></td>
+                            <?php } elseif (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') { ?>
+                                <td><?= t('Withheld by strict mode') ?></td>
+                            <?php } else { ?>
+                                <td data-guest-check="<?= h($item['route']) ?>"><?= t('Not verified') ?></td>
+                            <?php } ?>
+                        </tr>
+                    <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php } ?>
+    <?php } ?>
+    <form method="post" action="<?= h($view->action('review')) ?>#block-review">
+        <?php $token->output('editorial_markdown_review'); ?>
+        <?php if (!empty($review['next'])) { ?>
+            <button type="submit" class="btn btn-primary" name="boundary" value="<?= (int) $review['next'] ?>"><?= t('Check next pages') ?></button>
+        <?php } ?>
+        <button type="submit" class="btn btn-outline-secondary" name="boundary" value="0"><?= isset($review) ? t('Start over') : t('Check pages') ?></button>
+    </form>
     <h4 class="mt-3"><?= t('Installation checks') ?></h4>
     <ul>
         <?php foreach ($checks as $label => $ok) { ?>

@@ -79,10 +79,40 @@ namespace Concrete\Core\Permission {
     }
 }
 
+namespace Concrete\Core\Database\Connection {
+    final class Connection
+    {
+        public function fetchAllAssociative(string $query, array $parameters): array
+        {
+            if ($parameters !== [17] || !str_contains($query, 'btFaqEntries')) {
+                throw new \LogicException('Unexpected FAQ query.');
+            }
+            return [
+                ['title' => 'First question', 'description' => '<p>Answer</p>'],
+                ['title' => '', 'linkTitle' => 'Guide', 'description' => '<a href="{CCM:FID_DL_12}">Download</a>'],
+            ];
+        }
+    }
+}
+
 namespace Concrete\Core\Block {
     final class Block
     {
-        public function __construct(public readonly string $template) {}
+        public function __construct(public readonly string $template, private string $handle = '', private ?object $controller = null) {}
+        public function getBlockID(): int
+        {
+            return 17;
+        }
+
+        public function getBlockTypeHandle(): string
+        {
+            return $this->handle;
+        }
+        public function getController(): object
+        {
+            return $this->controller;
+        }
+
         public function getBlockFilename(): string
         {
             return 'byline.php';
@@ -137,13 +167,16 @@ namespace Concrete\Core\User {
 
 namespace {
     use Concrete\Core\Block\Block;
+    use Concrete\Core\Database\Connection\Connection;
     use Concrete\Core\Page\Page;
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
+    use Concrete\Package\EditorialMarkdown\Src\CoreBlockConverter;
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
+    use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
 
     if ($argc > 2) {
         fwrite(STDERR, "Usage: php tests/editorial-output.php [/path/to/Concrete/vendor/autoload.php]\n");
@@ -154,6 +187,9 @@ namespace {
     $autoload = dirname(__DIR__) . '/dependencies/vendor/autoload.php';
     require_once $argv[1] ?? $autoload;
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
 
@@ -176,8 +212,11 @@ namespace {
         }
     }
 
-    function app(string $class): UserInfoRepository
+    function app(string $class): UserInfoRepository|Connection
     {
+        if ($class === Connection::class) {
+            return new Connection();
+        }
         if ($class !== UserInfoRepository::class) {
             throw new \RuntimeException('Unexpected fixture dependency.');
         }
@@ -248,6 +287,20 @@ namespace {
         'author' => $author,
         'blocks' => [[1, 'content', $htmlBlock], [2, 'image', $image]],
     ];
+    $partial = $data;
+    $partial['blocks'] = [[1, 'content', '<p>Before</p>'], [2, 'private_handle', null], [3, 'content', '<p>After</p>']];
+    $notice = '> Some content is only available on the original page.';
+    $output = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(str_contains($output, "Before\n\n$notice\n\nAfter"), 'Omission position changed.');
+    assertEditorialOutput(!str_contains($output, 'private_handle'), 'Internal block handle exposed.');
+    $partial['blocks'] = [[1, 'content', '<p> </p>'], [2, 'private_handle', null]];
+    try {
+        EditorialHtml::markdown($partial, $autoload);
+        throw new \LogicException('Published a notice without readable content.');
+    } catch (\RuntimeException $error) {
+        assertEditorialOutput(str_contains($error->getMessage(), 'No readable content'), 'Unexpected conversion failure.');
+    }
+
     $markdown = EditorialHtml::markdown($data, $autoload);
     assertEditorialOutput($markdown === EditorialHtml::markdown($data, $autoload), 'The output must be deterministic.');
     assertEditorialOutput(str_contains($markdown, "## Whole heading\n"), 'Redundant heading bold was retained.');
@@ -313,7 +366,128 @@ namespace {
         assertEditorialOutput(str_contains($media, $expected), 'Missing converted content: ' . $expected);
     }
     assertEditorialOutput(!str_contains($media, 'private=1') && !str_contains($media, 'Hidden'), 'Unexpected embed data.');
+    $lookup = new ReflectionMethod($source, 'converter');
+    $custom = new Block(__FILE__);
+    assertEditorialOutput($lookup->invoke($source, $custom, 'feature', []) === null, 'Custom views require review.');
+    $settings = ['block_converters' => ['feature' => 'SiteConverter']];
+    assertEditorialOutput($lookup->invoke($source, $custom, 'feature', $settings) === 'SiteConverter', 'Custom mapping lost precedence.');
+
+    $ignored = new ReflectionMethod($source, 'ignored');
+    assertEditorialOutput($ignored->invoke($source, 'search', ['ignored_blocks' => ['form']]), 'Search should be ignored by default.');
+    assertEditorialOutput(!$ignored->invoke($source, 'company_spec', []), 'Custom block ignored by default.');
+    $settings = ['block_converters' => ['html' => 'SiteHtml', 'search' => 'SiteSearch']];
+    assertEditorialOutput(!$ignored->invoke($source, 'search', $settings), 'Explicit search converter ignored.');
+    assertEditorialOutput($ignored->invoke($source, 'search', ['ignored_blocks' => ['search']] + $settings), 'Explicit ignore lost precedence.');
+    assertEditorialOutput($lookup->invoke($source, $custom, 'html', $settings) === 'SiteHtml', 'HTML mapping lost precedence.');
+    assertEditorialOutput($lookup->invoke($source, $custom, 'html', []) === null, 'Custom HTML template accepted.');
+    $fragment = '<h2>Guide</h2><p>Steel &amp; wood<br>Size</p><ul><li><a href="/sizes">Specs</a></li></ul>';
+    $adapter = StaticHtmlConverter::fromHtml($fragment);
+    $data['blocks'] = [[1, 'html', $adapter->convert($custom, $html)]];
+    $static = EditorialHtml::markdown($data, $autoload);
+    foreach (['## Guide', 'Steel', 'Size', '[Specs](https://example.test/sizes)'] as $label) {
+        assertEditorialOutput(str_contains($static, $label), 'Static HTML lost ' . $label);
+    }
+    assertEditorialOutput(StaticHtmlConverter::fromHtml('<p>&nbsp;</p>')->convert($custom, $html) === '', 'Empty HTML counted as content.');
+    foreach ([
+        '<script>hidden</script>', '<form></form>', '<iframe></iframe>', '<style>p{display:none}</style>',
+        '<p hidden="hidden">Hidden</p>', '<div class="private">Private</div>', '<span aria-hidden="true">Hidden</span>',
+        '<p onclick="go()">Run</p>', '<p style="display:none">Hidden</p>', '<template>Text</template>',
+        '<a href="java&#115;cript:go()">Run</a>', '<!-- note -->', '<p>Unclosed', '<svg/>', '<img src="/test.jpg">',
+        '<!DOCTYPE html>', '<?example test?>',
+    ] as $unsafe) {
+        assertEditorialOutput(StaticHtmlConverter::fromHtml('<p>Before</p>' . $unsafe) === null, 'Mixed HTML accepted.');
+    }
+    $download = StaticHtmlConverter::fromHtml('<a href="{CCM:FID_DL_12}">Guide</a>');
+    assertEditorialOutput(str_contains($download->convert($custom, $html), 'original.jpg'), 'Native HTML file link lost.');
     Checker::$allowed = false;
+    try {
+        $download->convert($custom, $html);
+        throw new RuntimeException('Restricted HTML download exported.');
+    } catch (EditorialFileUnavailable) {
+        // File failures must still withhold the page.
+    } finally {
+        Checker::$allowed = true;
+    }
+
+    $pageList = new Block($core . '/blocks/page_list/view.php', 'page_list', (object) ['orderBy' => 'random']);
+    assertEditorialOutput($lookup->invoke($source, $pageList, 'page_list', []) === null, 'Random lists require a custom converter.');
+
+    $controller = new class {
+        public array $values = ['videoID' => 'Example0001', 'title' => 'Film & notes'];
+        public object $record;
+        public function getBlockControllerData(): object
+        {
+            return $this->record;
+        }
+        public function getFileID(): int
+        {
+            return 12;
+        }
+        public function getLinkText(): string
+        {
+            return 'Guide';
+        }
+        public function view(): void {}
+        public function get(string $key): ?string
+        {
+            return $this->values[$key] ?? null;
+        }
+    };
+    $convert = static fn(string $handle) => (new CoreBlockConverter())->convert(new Block('', $handle, $controller), $html);
+    assertEditorialOutput(str_contains($convert('youtube'), 'watch?v=Example0001'), 'Video link missing.');
+    $controller->values['playListID'] = 'PL_123';
+    assertEditorialOutput(str_contains($convert('youtube'), 'playlist?list=PL_123'), 'Playlist link missing.');
+    $controller->values = ['videoID' => 'Example0001&tracking=1'];
+    try {
+        $convert('youtube');
+        throw new LogicException('Invalid video identifier accepted.');
+    } catch (RuntimeException) {
+        // Only canonical video IDs are accepted.
+    }
+    $controller->record = (object) [
+        'titleFormat' => 'script', 'title' => 'Service', 'externalLink' => 'javascript:alert(1)',
+        'fID' => 0, 'paragraph' => 'Workshop', 'name' => 'Sam', 'position' => '', 'company' => 'Hidden', 'awardImageID' => 0,
+    ];
+    $feature = $convert('feature');
+    assertEditorialOutput(str_contains($feature, 'Service') && !str_contains($feature, 'script'), 'Unsafe feature markup.');
+    assertEditorialOutput(!str_contains($convert('testimonial'), 'Hidden'), 'Hidden company exposed.');
+    assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
+    $controller->record->latitude = 0;
+    $controller->record->longitude = -12.5;
+    $controller->record->location = 'Saved address';
+    $controller->record->title = 'Field & forest';
+    $data['blocks'] = [
+        [1, 'content', '<p>Before</p>'],
+        [2, 'horizontal_rule', $convert('horizontal_rule')],
+        [3, 'google_map', $convert('google_map')],
+    ];
+    $map = EditorialHtml::markdown($data, $autoload);
+    assertEditorialOutput(str_contains($map, "Before\n\n---\n\n[Field &amp; forest](https://www.google.com/maps/search/?api=1&query=0%2C-12.5)"), 'Map or separator missing.');
+    assertEditorialOutput(!str_contains($map, 'Saved address'), 'Unpublished address exposed.');
+    $controller->record->title = '';
+    assertEditorialOutput(str_contains($convert('google_map'), '>Google Maps</a>'), 'Untitled map link has no label.');
+    foreach ([[91, 0], [0, -181], [null, 1], ['0&key=test', 2], [NAN, 1]] as [$latitude, $longitude]) {
+        $controller->record->latitude = $latitude;
+        $controller->record->longitude = $longitude;
+        try {
+            $convert('google_map');
+            throw new LogicException('Invalid map coordinates accepted.');
+        } catch (RuntimeException) {
+            // Invalid coordinates must not produce a link.
+        }
+    }
+    $faq = $convert('faq');
+    assertEditorialOutput(str_contains($faq, 'First question') && str_contains($faq, 'Guide') && str_contains($faq, 'original.jpg'), 'FAQ content missing.');
+    $controller->record->fID = 12;
+    Checker::$allowed = false;
+    foreach (['feature', 'testimonial', 'file', 'faq'] as $handle) {
+        try {
+            $convert($handle);
+            throw new RuntimeException('Restricted file exported for ' . $handle);
+        } catch (EditorialFileUnavailable) {
+            // All native file references require guest access.
+        }
+    }
     try {
         $html->content('<video src="{CCM:FID_12}"></video>');
         throw new RuntimeException('An unlabelled video bypassed file permissions.');

@@ -32,10 +32,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.4.3"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.5.0"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.4.3"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.5.0"}
 }
 ```
 
@@ -63,6 +63,9 @@ Run the Task anonymously via the CLI. Configure a schedule through Concrete and 
 Verify GET and HEAD with an anonymous client. Check the index, Markdown content type, `no-store`, and empty HEAD bodies. Exercise withdrawal and restore on a development page. While a build runs, valid files from the previous generation remain available. A changed or withdrawn export is withheld before regeneration. The index lists the available entries and remains available while at least one entry passes validation. Use the Task output and the private manifest to find pages the exporter withheld.
 
 ## Upgrade, pause and remove
+
+Before upgrading to 0.5.0, review the [new block support](configuration.md#unsupported-blocks). Existing configurations without a saved block policy remain strict, but pages previously withheld because of unsupported blocks may now qualify. Pause publishing if you need to review those pages first. Refresh background exports and the text index before resuming.
+
 
 ### Upgrade an existing site
 

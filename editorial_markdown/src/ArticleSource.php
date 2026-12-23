@@ -195,9 +195,7 @@ final class ArticleSource
         $inputs = [];
         $adapterHashes = [];
         $author = $this->configuredAuthor($page, $settings);
-        $areas = $settings['area_profiles'][$path]
-            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
-            ?? $settings['areas'];
+        $areas = $this->areas($page, $path, $settings);
         foreach ($areas as $handle) {
             $area = Area::get($page, $handle);
             if (!$area) {
@@ -206,6 +204,10 @@ final class ArticleSource
             if (!$this->readArea($page, $area, $settings, $parser, $inputs, $adapterHashes, $author, 0)) {
                 return null;
             }
+        }
+        // Neither separators nor omission markers make a page readable.
+        if ($inputs && !array_filter(array_column($inputs, 2), static fn($html) => $html !== null && $html !== '<hr>')) {
+            return null;
         }
         if (!$inputs && !in_array($path, $settings['metadata_only_paths'] ?? [], true)) {
             return null;
@@ -229,6 +231,109 @@ final class ArticleSource
         return $data + ['fingerprint' => $fingerprint];
     }
 
+    private function areas(Page $page, string $path, array $settings): array
+    {
+        return $settings['area_profiles'][$path]
+            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
+            ?? $settings['areas'];
+    }
+
+    private function ignored(string $type, array $settings): bool
+    {
+        return in_array($type, $settings['ignored_blocks'] ?? [], true)
+            || ($type === 'search' && !array_key_exists($type, $settings['block_converters'] ?? []));
+    }
+
+    private function converter(Block $block, string $type, array $settings): string|StaticHtmlConverter|null
+    {
+        if (array_key_exists($type, $settings['block_converters'] ?? [])) {
+            return $settings['block_converters'][$type] ?? '';
+        }
+        $class = match ($type) {
+            'faq', 'youtube', 'file', 'feature', 'testimonial', 'google_map', 'horizontal_rule' => CoreBlockConverter::class,
+            'page_list' => PageListConverter::class,
+            'html' => StaticHtmlConverter::class,
+            default => null,
+        };
+        if (!$class) {
+            return null;
+        }
+        // Custom views may deliberately withhold fields shown by the default template.
+        $view = (new BlockViewTemplate($block))->getTemplate();
+        if (!$view || !realpath($view) || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+            return null;
+        }
+        if ($type === 'html') {
+            return StaticHtmlConverter::fromHtml((string) $block->getController()->content);
+        }
+        if ($type === 'page_list' && $block->getController()->orderBy === 'random') {
+            return null;
+        }
+        return $class;
+    }
+
+    private function childHandles(string $type, object $controller): array
+    {
+        $handles = [];
+        if ($type === 'core_container') {
+            $instance = $controller->getContainerInstanceObject();
+            if (!$instance) {
+                throw new \RuntimeException('Expected an existing container.');
+            }
+            foreach ($instance->getInstanceAreas() as $instanceArea) {
+                $handles[] = $instance->getContainerInstanceID() . ' : ' . $instanceArea->getContainerAreaName();
+            }
+        } else {
+            $layout = $controller->getAreaLayoutObject();
+            if (!$layout) {
+                throw new \RuntimeException('Expected an existing area layout.');
+            }
+            foreach ($layout->getAreaLayoutColumns() as $column) {
+                $handles[] = (string) $column->getAreaLayoutColumnDisplayID();
+            }
+        }
+        return $handles;
+    }
+
+    // Inspect structure only. Never invoke converters in the administrator's session.
+    public function unsupportedBlocks(Page $page, string $path, array $settings): array
+    {
+        if (!app(User::class)->isSuperUser() || !$this->isSelected($page, ['article_path' => $path] + $settings)) {
+            return [];
+        }
+        $missing = [];
+        foreach ($this->areas($page, $path, $settings) as $handle) {
+            $this->inspectArea($page, $handle, $settings, $missing, 0);
+        }
+        return $missing;
+    }
+
+    private function inspectArea(Page $page, string $handle, array $settings, array &$missing, int $depth): void
+    {
+        $area = Area::get($page, $handle);
+        if (!$area) {
+            return;
+        }
+        if ($depth > 8 || $area->isGlobalArea()) {
+            throw new \RuntimeException('Area cannot be inspected.');
+        }
+        foreach ($area->getAreaBlocksArray($page) as $block) {
+            $type = $block->getBlockTypeHandle();
+            if ($this->ignored($type, $settings)) {
+                continue;
+            }
+            $block->setBlockAreaObject($area);
+            if (!in_array($type, ['content', 'image', 'core_area_layout', 'core_container'], true)
+                && $this->converter($block, $type, $settings) === null) {
+                $missing[$type] ??= $block->getBlockTypeObject()?->getBlockTypeName() ?: $type;
+            } elseif ($type === 'core_container' || $type === 'core_area_layout') {
+                foreach ($this->childHandles($type, $this->controllerFor($block, $type, $area)) as $child) {
+                    $this->inspectArea($page, $handle . ' : ' . $child, $settings, $missing, $depth + 1);
+                }
+            }
+        }
+    }
+
     private function readArea(Page $page, Area $area, array $settings, EditorialHtml $parser, array &$inputs, array &$adapterHashes, string &$author, int $depth): bool
     {
         if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
@@ -243,29 +348,11 @@ final class ArticleSource
             if ($type === 'page_title' && $author === '') {
                 $author = $this->publicByline($page, $block);
             }
-            if (in_array($type, $settings['ignored_blocks'] ?? [], true)) {
+            if ($this->ignored($type, $settings)) {
                 continue;
             }
-            $controller = $this->controllerFor($block, $type, $area);
             if ($type === 'core_container' || $type === 'core_area_layout') {
-                $handles = [];
-                if ($type === 'core_container') {
-                    $instance = $controller->getContainerInstanceObject();
-                    if (!$instance) {
-                        throw new \RuntimeException('Expected an existing container.');
-                    }
-                    foreach ($instance->getInstanceAreas() as $instanceArea) {
-                        $handles[] = $instance->getContainerInstanceID() . ' : ' . $instanceArea->getContainerAreaName();
-                    }
-                } else {
-                    $layout = $controller->getAreaLayoutObject();
-                    if (!$layout) {
-                        throw new \RuntimeException('Expected an existing area layout.');
-                    }
-                    foreach ($layout->getAreaLayoutColumns() as $column) {
-                        $handles[] = (string) $column->getAreaLayoutColumnDisplayID();
-                    }
-                }
+                $handles = $this->childHandles($type, $this->controllerFor($block, $type, $area));
                 foreach ($handles as $handle) {
                     $child = Area::get($page, $area->getAreaHandle() . ' : ' . $handle);
                     if ($child && !$this->readArea($page, $child, $settings, $parser, $inputs, $adapterHashes, $author, $depth + 1)) {
@@ -275,18 +362,33 @@ final class ArticleSource
                 continue;
             }
             if ($type === 'content') {
-                $html = $parser->content((string) $controller->content);
+                $html = $parser->content((string) $this->controllerFor($block, $type, $area)->content);
             } elseif ($type === 'image') {
-                $html = $parser->imageBlock($controller);
+                $html = $parser->imageBlock($this->controllerFor($block, $type, $area));
             } else {
-                $class = $settings['block_converters'][$type] ?? null;
-                if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
-                    require_once $settings['adapter_autoload'];
+                $converter = $this->converter($block, $type, $settings);
+                if ($converter === null) {
+                    if (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') {
+                        // A policy decision cannot be resolved by retrying the same job.
+                        return false;
+                    }
+                    // Keep placement and dependency tracking without rendering unknown code.
+                    $inputs[] = [$block->getBlockID(), $type, null];
+                    continue;
                 }
-                if (!$class || !is_subclass_of($class, BlockConverter::class)) {
-                    throw new \RuntimeException('Unsupported editorial block: ' . $type);
+                if (is_string($converter)) {
+                    $class = $converter;
+                    if ($class && !class_exists($class) && isset($settings['adapter_autoload'])) {
+                        require_once $settings['adapter_autoload'];
+                    }
+                    if (!$class || !is_subclass_of($class, BlockConverter::class)) {
+                        throw new \RuntimeException('Unsupported editorial block: ' . $type);
+                    }
+                    $converter = app($class);
+                } else {
+                    $class = $converter::class;
                 }
-                $html = app($class)->convert($block, $parser);
+                $html = $converter->convert($block, $parser);
                 $adapterHashes[$type] = hash_file('sha256', (new \ReflectionClass($class))->getFileName());
             }
             if ($html !== '') {

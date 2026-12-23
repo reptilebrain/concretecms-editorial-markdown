@@ -177,6 +177,43 @@ curl -fsS "$catalog" -o "$test_dir/unlisted"
 curl -fsS "$front/example" -o "$test_dir/hidden"
 if grep -Fq 'Example' "$test_dir/unlisted" || grep -Fq 'type="text/markdown"' "$test_dir/hidden"; then exit 1; fi
 grep -Fq 'Second' "$test_dir/unlisted"
+check_block_report() {
+    local token
+    ui "$settings"
+    token=$(token_for editorial_markdown/review)
+    ui "$settings/review" --data-urlencode "ccm_token=$token" -d boundary=0
+    grep -Fq '<code>html</code>' "$page"
+    grep -Fq '<small>/second</small>' "$page"
+    grep -Fq "$1" "$page"
+}
+test "$(curl -sS -b "$jar" -o /dev/null -w '%{http_code}' "$settings/review" -d boundary=0)" = 403
+fixture dashboard-unsupported
+check_block_report 'data-guest-check="/index.php/editorial-markdown?editorial_markdown=second.md"'
+second="$front/editorial-markdown?editorial_markdown=second.md"
+curl -fsS "$second" -o "$test_dir/partial"
+grep -Fq 'Second sample.' "$test_dir/partial"
+grep -Fxq -- '---' "$test_dir/partial"
+grep -Fq '[Workshop](https://www.google.com/maps/search/?api=1&query=0%2C-12.5)' "$test_dir/partial"
+grep -Fq 'Static HTML' "$test_dir/partial"
+if grep -Eq 'Saved address|Unmapped HTML|Search widget' "$test_dir/partial"; then exit 1; fi
+grep -Fq '> Some content is only available on the original page.' "$test_dir/partial"
+for policy in strict tolerant; do
+    ui "$settings"
+    token=$(token_for editorial_markdown/save)
+    ui "$settings/save" --data-urlencode "ccm_token=$token" -d operation=save -d enabled=1 \
+        -d publishing=1 -d pages=1 -d text_index=1 -d catalog=1 -d "unsupported_blocks=$policy"
+    curl -fsS "$catalog" -o "$test_dir/catalog-policy"
+    if [[ $policy == strict ]]; then
+        check_block_report 'Withheld by strict mode'
+        test "$(curl -sS -o /dev/null -w '%{http_code}' "$second")" = 404
+        if grep -Fq 'second.md' "$test_dir/catalog-policy"; then exit 1; fi
+    else
+        curl -fsS "$second" -o "$test_dir/partial-again"
+        cmp "$test_dir/partial" "$test_dir/partial-again"
+        grep -Fq 'second.md' "$test_dir/catalog-policy"
+    fi
+done
+echo 'PASS: Unsupported block policy and direct catalogue consistency.'
 echo 'PASS: Direct catalogue, cursors, guest access, alternate links and search exclusion.'
 echo 'PASS: Direct edit, exclusion and restoration without a worker.'
 test "$(cat llms.txt)" = 'Existing text'

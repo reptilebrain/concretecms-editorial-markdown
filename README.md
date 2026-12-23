@@ -9,7 +9,7 @@
 
 Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor can read `/blog/example` in HTML or request `/blog/example.md` on a site with Pretty URLs. Conversion runs locally without an AI service or API key. Concrete controls publication and guest access.
 
-**Version 0.4.3** improves compatibility with other routes, page selection and media conversion. To build the Dashboard ZIP from source, see the [build instructions](docs/development.md#build-a-release). For an existing installation, start with [upgrading safely](docs/installation.md#upgrade-pause-and-remove).
+**Version 0.5.0** adds support for more core blocks and lets you review partially converted pages in Dashboard. To build the Dashboard ZIP from source, see the [build instructions](docs/development.md#build-a-release). For an existing installation, start with [upgrading safely](docs/installation.md#upgrade-pause-and-remove).
 
 ## Choose what to publish
 
@@ -30,7 +30,7 @@ Use any combination. If Markdown pages are off, the lists link to HTML. The pack
 
 ## Which blocks work?
 
-Start with Content and Image blocks in the Main area. The default configuration skips Page Title and Form blocks. An unsupported block in a selected area withholds the entire Markdown page (404). For example, Page List needs an explicit [block adapter](docs/block-adapters.md). FAQ and YouTube blocks need their own adapters. Check the Concrete log for the block handle.
+In Main, the package reads Content and Image blocks plus the standard views of FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule. It also converts simple static HTML and skips Search by default. New Dashboard installations keep readable content and mark the position of blocks without a converter. Choose **strict** to withhold the whole page instead. Existing installations retain strict behavior until you opt in. Both modes respect guest permissions. See [block handling](docs/configuration.md#unsupported-blocks) and [block adapters](docs/block-adapters.md).
 
 Inside a Content block, embedded frames become a notice with any available title. Audio and video use a generic link label when the author supplied none. The converter never fetches external media.
 
@@ -38,7 +38,7 @@ Inside a Content block, embedded frames become a notice with any available title
 
 Use Concrete CMS 9.5.5 or later and PHP 8.2–8.x with DOM, XML and mbstring. The default site needs a canonical URL at the domain root. The [compatibility matrix](docs/release-readiness.md#required-version-matrix) covers Concrete 9.5.5–9.5.8. PHP Sodium is required for the on-demand lists.
 
-1. Verify **`editorial_markdown-0.4.3-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
+1. Verify **`editorial_markdown-0.5.0-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
 2. Use your hosting file manager to extract the ZIP into Concrete’s `packages/` folder. Check for `packages/editorial_markdown/controller.php`.
 3. As superuser, open **Dashboard → Extend Concrete → Add Functionality** and install **Editorial Markdown**. Publishing starts off.
 4. Under **System & Settings → Automation → Editorial Markdown**, select the formats you want. Leave **Update method** on **When requested**, turn on **Publish the selected formats** and save.

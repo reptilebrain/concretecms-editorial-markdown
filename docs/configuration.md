@@ -126,7 +126,7 @@ Under **Dashboard → System & Settings → Automation → Tasks**, check that *
 
 ## Areas and metadata
 
-Area profiles define the readable areas in page order, by path or by page type. The native Content and Image blocks are supported. Explicit converter mappings support Page List, approved page attributes, and custom layout-specific content. Register an adapter implementing `BlockConverter` and optionally load it from a trusted private file using `adapter_autoload`. Review dynamic dependencies and file permissions in every adapter before enabling it. An unsupported editorial block withholds that page. Add forms and purely navigational blocks to the ignore list only when they should be left out of the export. For public landing pages that intentionally have no editorial blocks, list their exact paths under `metadata_only_paths` to allow a metadata-only export.
+Area profiles define the readable areas in page order, by path or by page type. Content and Image are supported. FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule also work with their default core views. Explicit converter mappings take precedence for these blocks and can add support for approved page attributes and custom layouts. Register an adapter implementing `BlockConverter` and optionally load it from a trusted private file using `adapter_autoload`. Review dynamic dependencies and file permissions in every adapter before enabling it. Add forms and purely navigational blocks to the ignore list only when they should be left out of the export. For public landing pages that intentionally have no editorial blocks, list their exact paths under `metadata_only_paths` to allow a metadata-only export.
 
 For the article author, configure `public_author_attribute` to read an editorial page attribute. If that value is empty, the exporter uses the page owner's display name only for page type handles explicitly listed in `public_author_page_types` (default `[]`) or when a guest-visible Page Title block uses the core or Atomik byline template. Only opt in page types whose public theme already displays the owner as author. This setting applies to every exported page of those types, even when it has no byline block. Image credits are independent of this author. Image blocks use the approved file title and description where available. To expose additional published file attributes, set `public_image_attributes` with field names such as `alt`, `creator`, `copyright`, and `license` mapped to your attribute handles. Adapters can call `EditorialHtml::imageFigure()` with explicit block values and their own mappings. Keep administrative or contact fields out of those mappings.
 
@@ -139,3 +139,32 @@ To prewarm the index, place `examples/warm-index.php` outside the web root and r
 Enable this only for an integration whose inputs come from the site's database and reviewed code. The revision covers database tables other than Concrete's log, session, and query log tables. List the integration's code and configuration inputs in `index_snapshot_files`. Use live validation for adapters that depend on external inputs or runtime bookkeeping. Timed permissions and an unavailable revision also fall back to live validation. If the state changes during validation, the request can use an independently verified snapshot for the new revision. If none is available, the index responds with `503 Service Unavailable` and `Retry-After`. The private snapshot is independent of the public `no-store` policy.
 
 Read the [benchmark and snapshot limits](performance.md) before enabling this option.
+
+## Unsupported blocks
+
+Set **When a block cannot be converted to Markdown** under Publishing. The same policy applies to direct delivery and background exports. Run a fresh export or a complete incremental scan after changing a stored profile.
+
+- **Tolerant** keeps readable sections in order. Each unmapped block gets a generic notice where its content would appear. Readers can follow the original article link at the top of the document. No block handle, settings or rendered output are included. A notice alone cannot qualify a page for publication.
+- **Strict** withholds a page containing any unmapped editorial block. The Markdown URL returns 404 and the page is omitted from the Markdown index and JSON list.
+
+New Dashboard configurations start in tolerant mode. Existing configurations without the `unsupported_blocks` key remain strict. Set the key to `'tolerant'` or `'strict'` for programmatic configuration. Review the additional pages that could become available before opting in.
+
+Permission checks precede both omission and explicit ignores. Failed checks, unavailable required files, broken converter mappings and conversion exceptions still withhold the document. Explicitly ignored blocks such as Page Title and Legacy Form do not receive notices. Custom views of these additional blocks and randomly ordered Page Lists follow the unsupported block policy unless you register a converter.
+
+The standard HTML block accepts a limited set of static markup. Use balanced tags for paragraphs, headings, lists, quotes, code, emphasis, links and plain div or span wrappers. Line breaks can use `<br>` or `<br/>`. Use XML-compatible character references such as `&amp;` or numeric references. The converter also accepts `&nbsp;`. Only links can have an attribute, a quoted `href`. Native Concrete page and file references go through the same guest checks as Content blocks.
+
+If any part contains unsupported markup, the entire HTML block follows the selected policy. Examples include scripts, forms, embeds, comments, images, classes, styles and hidden elements. Use an Image block for images or register a reviewed converter for custom HTML. Dashboard applies the same markup checks when reporting unsupported blocks.
+
+Search is skipped by default after checking block access. It produces no omission notice and cannot qualify a page on its own. An explicit `block_converters` mapping for `search` overrides the default. An explicit `ignored_blocks` entry always takes precedence. Custom blocks retain their existing mappings and fallback policy.
+
+Google Map links to Google Maps using the coordinates exposed by the standard template. The link uses the public title or “Google Maps” when no title is set. The converter makes no external requests and omits the saved address. Horizontal Rule becomes a Markdown thematic break. Separators alone do not qualify a page for export.
+
+Page List uses the first batch of guest-visible entries and respects the name, description and truncation settings. It skips aliases and explicitly excluded pages. A change to a listed page can invalidate a stored document containing the list. That document may return 404 until a background export refreshes it. Rebuild stored exports after upgrading.
+
+## Check pages for unsupported blocks
+
+Open **Diagnostics → Blocks without Markdown support** and choose **Check pages**. This superuser report inspects up to 25 pages per request. Use **Check next pages** to continue or **Start over** to refresh. The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
+
+Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
+
+The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.

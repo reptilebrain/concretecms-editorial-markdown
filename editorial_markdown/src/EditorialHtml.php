@@ -21,6 +21,8 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class EditorialHtml
 {
+    public const OMISSION = '> Some content is only available on the original page.';
+
     private array $fileMetadata = [];
 
     public function __construct(private string $articleUrl, private string $origin, private array $imageAttributes = []) {}
@@ -265,7 +267,14 @@ final class EditorialHtml
             $parts[] = 'By ' . self::label($data['author']);
         }
         $anchors = [];
+        $hasOmissions = false;
+        $hasContent = false;
         foreach ($data['blocks'] as [, , $html]) {
+            if ($html === null) {
+                $parts[] = self::OMISSION;
+                $hasOmissions = true;
+                continue;
+            }
             $doc = new DOMDocument('1.0', 'UTF-8');
             $doc->loadHTML(
                 '<!doctype html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>',
@@ -328,7 +337,12 @@ final class EditorialHtml
             }
             $body = $doc->getElementsByTagName('body')->item(0);
             $markdown = $converter->convert($doc->saveHTML($body));
-            $parts[] = trim(strtr($markdown, $anchors));
+            $section = trim(strtr($markdown, $anchors));
+            $hasContent = $hasContent || $section !== '';
+            $parts[] = $section;
+        }
+        if ($hasOmissions && !$hasContent) {
+            throw new \RuntimeException('No readable content remains after omitting unsupported blocks.');
         }
         return implode("\n\n", array_filter($parts, static fn($section) => $section !== '')) . "\n";
     }

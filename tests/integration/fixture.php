@@ -279,6 +279,18 @@ if ($action === 'dashboard-seed') {
     $second->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Second sample.</p>']);
     return 0;
 }
+if ($action === 'dashboard-unsupported') {
+    $second = Page::getByPath('/second');
+    $second->addBlock(BlockType::getByHandle('horizontal_rule'), 'Main', []);
+    $second->addBlock(BlockType::getByHandle('google_map'), 'Main', [
+        'title' => 'Workshop', 'location' => 'Saved address', 'latitude' => 0, 'longitude' => -12.5,
+    ]);
+    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static HTML</p>']);
+    $second->addBlock(BlockType::getByHandle('search'), 'Main', ['title' => 'Search widget']);
+    $second->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Unmapped HTML</p><form></form>']);
+    $second->getVersionObject()->approve();
+    return 0;
+}
 if ($action === 'dashboard-edit') {
     $example = Page::getByPath('/example');
     $example->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Updated from Dashboard.</p>']);
