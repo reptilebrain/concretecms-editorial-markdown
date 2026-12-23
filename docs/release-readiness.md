@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.5.0
+
+Check the default tolerant policy on a new Dashboard configuration and the strict fallback on upgrade from 0.4.3. Verify that strict mode omits partial pages from both lists. Review newly supported blocks, custom mappings, ignored Search blocks and mixed HTML. Check guest access after revoking page, block and file permissions.
+
 ## 0.4.3
 
 Check direct route ownership, unsupported blocks, media conversion and preservation of page selections on upgrade. Verify both legacy and English exclusions before publishing.

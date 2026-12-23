@@ -4,6 +4,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-23
+
 ### Added
 
 - Convert simple static HTML blocks and report unsupported markup in Dashboard. Skip Search by default while retaining guest permission checks and explicit converters.
