@@ -86,7 +86,7 @@ final class DirectReader
         return is_array($stored) && ArticleSource::normalizeSettings($stored) === $settings;
     }
 
-    public static function read(array $profile, bool $discovery = false, ?SelectionCheck $selection = null, ?ArticleSource $reader = null): ?array
+    public static function read(array $profile, bool $discovery = false, ?SelectionCheck $selection = null, ?ArticleSource $reader = null, ?PermissionPass $permissions = null): ?array
     {
         $app = app();
         $outer = $app->make(EntityManagerInterface::class);
@@ -118,10 +118,14 @@ final class DirectReader
         self::$active = true;
         try {
             $reset();
+            $permissions?->prime();
+            NodeBatch::prime();
             $source = ($reader ?? $app->make(ArticleSource::class))->read($profile, $discovery, $selection);
             if (!empty($source['files'])) {
                 // A fresh object can still reuse permission decisions cached by file ID.
                 $reset();
+                $permissions?->prime();
+                NodeBatch::prime();
                 $local = EntityManager::create($db, $outer->getConfiguration(), $db->getEventManager());
                 foreach ($source['files'] as $id => $expected) {
                     $file = $local->find(File::class, $id);

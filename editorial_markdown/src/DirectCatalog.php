@@ -50,6 +50,7 @@ final class DirectCatalog
         $ids = array_map('intval', array_column($rows, 'cID'));
         $sourceReader = app(ArticleSource::class);
         $reader = $sourceReader->forDiscovery($ids);
+        $permissions = $live ? new PermissionPass() : null;
         $items = [];
         $checks = [];
         $more = false;
@@ -74,7 +75,7 @@ final class DirectCatalog
             $export = ($path === '/' ? '/index' : $path) . '.md';
             $profile = app(ArticleSource::class)->exportSettings($export, $settings);
             try {
-                $source = DirectReader::read($profile, true, reader: $reader);
+                $source = DirectReader::read($profile, true, reader: $reader, permissions: $permissions);
                 if (!$source || $source['id'] !== $id || (!$live && !app(ExportStore::class)->canList($export))
                     || ($live && empty($settings['html_only']) && EditorialHtml::markdown($source, $settings['autoload']) === '')) {
                     continue;
@@ -93,12 +94,14 @@ final class DirectCatalog
             $items[$id] = $item;
             $checks[$id] = [$profile, $source['fingerprint']];
         }
+        $permissions?->verify();
+        $permissions = $live ? new PermissionPass() : null;
         // Never rely on the candidate list's request cache for final authorization.
         $reader = $sourceReader->forDiscovery($ids);
         $selection = new SelectionCheck(true);
         foreach ($checks as $id => [$profile, $fingerprint]) {
             try {
-                $fresh = DirectReader::read($profile, true, $selection, $reader);
+                $fresh = DirectReader::read($profile, true, $selection, $reader, $permissions);
                 if (!$fresh || $fresh['fingerprint'] !== $fingerprint) {
                     unset($items[$id]);
                 }
@@ -115,6 +118,7 @@ final class DirectCatalog
         foreach ($selection->changedPages() as $id) {
             unset($items[$id]);
         }
+        $permissions?->verify();
         return [$items, $after, $more];
     }
 }
