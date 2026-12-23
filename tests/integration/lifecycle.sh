@@ -115,6 +115,15 @@ grep -Eiq '^Cache-Control:.*(no-store|no-cache)' "$test_dir/html.headers"
 fetch -f "$origin/revocable?preview=1" > "$test_dir/query"
 if grep -Fq 'text/markdown' "$test_dir/query"; then exit 1; fi
 printf 'PASS: Dashboard registration, queue, dry-run, report and guest HTML discovery.\n'
+concrete c5:exec "$suite/benchmark.php" capacity
+concrete c5:exec "$suite/benchmark.php" prepare 2 65537
+fixture deny
+fetch -f "$origin/llms.txt" > "$test_dir/oversized.body"
+assert_filtered "$test_dir/oversized.body"
+fixture restore
+fetch -f "$origin/llms.txt" | grep -Fq "$origin/revocable.md"
+concrete c5:exec "$suite/benchmark.php" prepare 2 0
+echo "PASS: snapshot capacity boundary, live revocation and restoration."
 start_race cold
 fixture deny
 [[ "$(fetch -D "$test_dir/revoked.headers" -o "$test_dir/revoked.body" -w '%{http_code}' "$origin/revocable.md")" == 404 ]]

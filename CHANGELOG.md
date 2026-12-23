@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Changed
 
+- Optional index snapshots now skip database hashing when any included table exceeds the digest capacity. The index falls back to live validation.
 - The default incremental JSON page list now groups guest checks in one independent verification request per nonempty batch. No custom URL prefix is required.
 
 ### Fixed

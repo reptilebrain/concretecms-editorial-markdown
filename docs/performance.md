@@ -26,13 +26,13 @@ Median database session counters and incremental PHP peak memory are shown as **
 | 27 | 25,000 | 385 / 58 | 734 / 28,960 | 6.85 / 3.01 |
 | 27 | 65,537 | 385 / 389 | 734 / 70,233 | 6.85 / 6.85 |
 
-Each isolated fingerprint used four statements, about 2.97 MiB additional PHP memory and 15 disk temporary tables in this setup. Live reads created zero disk temporary tables. The server's own memory usage is outside the PHP measurement. Cold snapshot creation can perform two fingerprints and validate all entries. Five samples do not establish tail latency or a general crossover threshold.
+Before the capacity check was added, each isolated fingerprint used four statements, about 2.97 MiB additional PHP memory and 15 disk temporary tables in this setup. Live reads created zero disk temporary tables. The server's own memory usage is outside the PHP measurement. Cold snapshot creation can perform two fingerprints and validate all entries. Five samples do not establish tail latency or a general crossover threshold.
 
 ## Why size matters
 
-IndexRevision enumerates base tables except Logs, Sessions and SystemDatabaseQueryLog. MariaDB hashes row values, sorts the hashes and combines them per table. Unrelated writes can invalidate a snapshot. A warm read still checks prepared bytes and route collisions for each candidate. Individual Markdown URLs always use live validation.
+IndexRevision enumerates base tables, excluding Logs, Sessions, SystemDatabaseQueryLog and the package’s export and queue bookkeeping tables. MariaDB hashes row values, sorts the hashes and combines them per table. Unrelated writes can invalidate a snapshot. A warm read still checks prepared bytes and route collisions for each candidate. Individual Markdown URLs always use live validation.
 
-The per-table concatenation cap is 4,194,304 bytes. Each SHA-256 hex digest uses 64 bytes. Above 65,536 rows in any included table the length check rejects the truncated result. This happens after scanning the data. A null revision forces live validation. Keep snapshots disabled in that situation. Never remove the length check, omit permission tables or trust a stale revision to lower latency.
+The per-table concatenation cap is 4,194,304 bytes. Each SHA-256 hex digest uses 64 bytes. Before reading column metadata, the package lists base tables and runs one combined query to check whether any included table has a 65,537th row. If so, the reader skips hashing and sorting entirely and validates the links live. The probe can still read up to 65,537 rows per table. It cannot authorize reuse. Tables can grow between statements, so the full fingerprint still verifies the exact digest length against the row count in the same statement. A null revision forces live validation. Keep snapshots disabled in that situation. Never remove the length check, omit permission tables or trust a stale revision to lower latency.
 
 Use live mode for timed permissions, external data sources, untracked code, high write rates or unverified databases. Include every additional input in the revision model before opting in. Do not rely on the excluded bookkeeping tables in adapters.
 
