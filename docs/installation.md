@@ -32,10 +32,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.5.0"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.5.1"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.5.0"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.5.1"}
 }
 ```
 
@@ -64,7 +64,9 @@ Verify GET and HEAD with an anonymous client. Check the index, Markdown content 
 
 ## Upgrade, pause and remove
 
-Before upgrading to 0.5.0, review the [new block support](configuration.md#unsupported-blocks). Existing configurations without a saved block policy remain strict, but pages previously withheld because of unsupported blocks may now qualify. Pause publishing if you need to review those pages first. Refresh background exports and the text index before resuming.
+When upgrading from 0.5.0 in incremental mode, keep the incremental worker running. Verify both lists and an updated page as a guest before retiring any separate full export job used only for the text index. Scheduled full exports still need their own job.
+
+When upgrading from a version before 0.5.0, review the [new block support](configuration.md#unsupported-blocks). Existing configurations without a saved block policy remain strict, but pages previously withheld because of unsupported blocks may now qualify. Pause publishing if you need to review those pages first. Refresh background exports and the text index before resuming.
 
 
 ### Upgrade an existing site

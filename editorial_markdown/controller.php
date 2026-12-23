@@ -33,7 +33,7 @@ defined('C5_EXECUTE') or die('Access Denied.');
 final class Controller extends Package
 {
     protected $pkgHandle = 'editorial_markdown';
-    protected $pkgVersion = '0.5.0';
+    protected $pkgVersion = '0.5.1';
     protected $appVersionRequired = '9.5.5';
     protected $pkgAutoloaderRegistries = ['src' => '\\Concrete\\Package\\EditorialMarkdown\\Src'];
 

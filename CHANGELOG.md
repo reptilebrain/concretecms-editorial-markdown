@@ -4,6 +4,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-23
+
 ### Changed
 
 - Optional index snapshots now skip database hashing when any included table exceeds the digest capacity. The index falls back to live validation.
