@@ -14,9 +14,9 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class CatalogScan
 {
-    public static function verified(array $params, int $after): array
+    public static function verified(array $params, int $after, bool $front = false): array
     {
-        [$items, $last, $more] = self::scan($params, $after);
+        [$items, $last, $more] = self::scan($params, $after, front: $front);
         if ($items) {
             // Concrete caches permissions within a request. Validate independently after scanning.
             $fresh = GuestVerifier::recheck($params, $after, array_keys($items));
@@ -29,7 +29,7 @@ final class CatalogScan
         return [$items, $last, $more];
     }
 
-    public static function scan(array $params, int $after, ?array $selected = null): array
+    public static function scan(array $params, int $after, ?array $selected = null, bool $front = false): array
     {
         $site = app('site')->getDefault();
         $origin = rtrim($site->getSiteCanonicalURL(), '/');
@@ -63,7 +63,7 @@ final class CatalogScan
             $query->andWhere('p.cID IN (:ids)')->setParameter('ids', $selected, Connection::PARAM_INT_ARRAY);
         }
         $store = app(ExportReader::class);
-        $budget = $selected === null ? 250 : count($selected);
+        $budget = $selected === null ? ($front ? 26 : 250) : count($selected);
         $items = [];
         $fetched = 0;
         $more = false;
@@ -72,10 +72,18 @@ final class CatalogScan
             $rows = $query->setParameter('boundary', $after)->setMaxResults($window)->execute()->fetchAllAssociative();
             $fetched += count($rows);
             $more = count($rows) === $window;
+            // Keep the default route bounded to 25 candidates. Never consume the lookahead.
+            if ($front && $more) {
+                array_pop($rows);
+            }
             // Limit reuse to one candidate window. Final guest verification uses the ordinary reader.
             $records = $store->window(array_column($rows, "cID"));
             $reader = $grouped ? $store->forScan(array_keys($records)) : $store;
             foreach ($rows as $row) {
+                if ($front && count($items) === $params['limit']) {
+                    $more = true;
+                    break 2;
+                }
                 $id = (int) $row['cID'];
                 if ($id <= $after) {
                     throw new RuntimeException('Non-monotone page traversal.');
@@ -107,7 +115,7 @@ final class CatalogScan
                     }
                 }
                 $path = ExportReader::canonicalPath($page->getCollectionPath(), $id, (int) $site->getSiteHomePageID());
-                if ($path === null) {
+                if ($path === null || ($front && $path === '/index')) {
                     continue;
                 }
                 $md = $path === '/' ? '/index.md' : $path . '.md';

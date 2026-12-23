@@ -4,6 +4,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+### Changed
+
+- The default incremental JSON page list now groups guest checks in one independent verification request per nonempty batch. No custom URL prefix is required.
+
 ### Fixed
 
 - Incremental delivery now serves the text index, JSON list and documents from the same verified page records. The incremental worker is the only scheduled job required in this mode.

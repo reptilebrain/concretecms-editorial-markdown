@@ -34,6 +34,13 @@ final class DirectCatalog
         $site = app('site')->getDefault();
         $origin = rtrim($site->getSiteCanonicalURL(), '/');
         $live = ($settings['delivery'] ?? '') === 'direct';
+        if (!$live && app('config/database')->get('editorial_markdown::delivery.incremental', false)) {
+            $batch = CatalogScan::verified(['limit' => $limit], $after, front: true);
+            if (!DirectReader::current($settings)) {
+                throw new RuntimeException('Discovery settings changed.');
+            }
+            return $batch;
+        }
         $list = new PageList();
         $list->filterBySite($site);
         $list->filterByExcludeSearchIndex(false);

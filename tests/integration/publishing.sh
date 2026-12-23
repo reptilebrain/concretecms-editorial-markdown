@@ -66,6 +66,20 @@ publishing_matrix() {
                 test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/second.md")" = 404
                 if curl -fsS "$origin/second" | grep -Fq 'type="text/markdown"'; then exit 1; fi
             fi
+            if [[ $method == incremental && $bits == 7 ]]; then
+                curl -fsS "$json?limit=1" > "$body"
+                php -r '
+                    $first = json_decode(file_get_contents($argv[1]), true, 16, JSON_THROW_ON_ERROR);
+                    if (count($first["results"]) !== 1 || !$first["next_cursor"]) exit(1);
+                    echo $first["next_cursor"];
+                ' "$body" > "$test_dir/next"
+                curl -fsS "$json?limit=1&cursor=$(cat "$test_dir/next")" > "$test_dir/second"
+                php -r '
+                    $read = fn($file) => json_decode(file_get_contents($file), true, 16, JSON_THROW_ON_ERROR)["results"];
+                    $second = $read($argv[2]);
+                    if (count($second) !== 1 || $second === $read($argv[1])) exit(1);
+                ' "$body" "$test_dir/second"
+            fi
             if [[ $bits == 6 ]]; then
                 fixture dashboard-deny
                 for address in "$index" "$json"; do

@@ -100,6 +100,8 @@ for backend in cli fpm; do
     fixture dashboard-restore
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
+    # Exercise the default Dashboard JSON route without an operator prefix.
+    sed -i "s|'prefix'=>'/markdown',||" "$config"
     source /suite/publishing.sh
     concrete task:export-editorial-markdown --incremental
     if [[ $backend == fpm ]]; then
@@ -110,6 +112,8 @@ for backend in cli fpm; do
         kill -QUIT "$guest"
         wait "$guest"
         test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404
+        test "$(curl -sS -o "$test_dir/failed-list" -w '%{http_code}' "$catalog")" = 503
+        test "$(cat "$test_dir/failed-list")" = '{}'
         ui "$settings"
         grep -Fq 'value="fpm" selected disabled>' "$page"
         grep -Fq 'private PHP-FPM check failed' "$page"
