@@ -47,6 +47,9 @@ final class DirectCatalog
         $rows = $list->deliverQueryObject()->andWhere('p.cID > :boundary')
             ->setParameter('boundary', $after)->orderBy('p.cID', 'ASC')
             ->setMaxResults(26)->execute()->fetchAllAssociative();
+        $ids = array_map('intval', array_column($rows, 'cID'));
+        $sourceReader = app(ArticleSource::class);
+        $reader = $sourceReader->forDiscovery($ids);
         $items = [];
         $checks = [];
         $more = false;
@@ -71,7 +74,7 @@ final class DirectCatalog
             $export = ($path === '/' ? '/index' : $path) . '.md';
             $profile = app(ArticleSource::class)->exportSettings($export, $settings);
             try {
-                $source = DirectReader::read($profile, true);
+                $source = DirectReader::read($profile, true, reader: $reader);
                 if (!$source || $source['id'] !== $id || (!$live && !app(ExportStore::class)->canList($export))
                     || ($live && empty($settings['html_only']) && EditorialHtml::markdown($source, $settings['autoload']) === '')) {
                     continue;
@@ -91,16 +94,20 @@ final class DirectCatalog
             $checks[$id] = [$profile, $source['fingerprint']];
         }
         // Never rely on the candidate list's request cache for final authorization.
+        $reader = $sourceReader->forDiscovery($ids);
         $selection = new SelectionCheck(true);
         foreach ($checks as $id => [$profile, $fingerprint]) {
             try {
-                $fresh = DirectReader::read($profile, true, $selection);
+                $fresh = DirectReader::read($profile, true, $selection, $reader);
                 if (!$fresh || $fresh['fingerprint'] !== $fingerprint) {
                     unset($items[$id]);
                 }
             } catch (\Throwable) {
                 unset($items[$id]);
             }
+        }
+        foreach ($reader->changedDiscoveryPages($sourceReader->forDiscovery($ids)) as $id) {
+            unset($items[$id]);
         }
         if (!DirectReader::current($settings)) {
             throw new RuntimeException('Discovery settings changed.');

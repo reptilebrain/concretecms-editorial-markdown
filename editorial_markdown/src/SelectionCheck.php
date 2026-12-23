@@ -17,13 +17,13 @@ final class SelectionCheck
 
     public function __construct(private bool $discovery) {}
 
-    public function record(Page $page): void
+    public function record(Page $page, array $definitions = []): void
     {
         $id = (int) $page->getCollectionID();
         $this->versions[$id] = (int) $page->getVersionID();
         $this->expected[$id] = [];
         foreach ($this->handles() as $handle) {
-            $value = $page->getAttributeValueObject($handle);
+            $value = $page->getAttributeValueObject($definitions[$handle] ?? $handle);
             if ($value !== null) {
                 $this->expected[$id][$handle] = (int) $value->getAttributeValueID();
             }
