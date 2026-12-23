@@ -201,7 +201,7 @@ for policy in strict tolerant; do
     ui "$settings"
     token=$(token_for editorial_markdown/save)
     ui "$settings/save" --data-urlencode "ccm_token=$token" -d operation=save -d enabled=1 \
-        -d publishing=1 -d pages=1 -d catalog=1 -d "unsupported_blocks=$policy"
+        -d publishing=1 -d pages=1 -d text_index=1 -d catalog=1 -d "unsupported_blocks=$policy"
     curl -fsS "$catalog" -o "$test_dir/catalog-policy"
     if [[ $policy == strict ]]; then
         check_block_report 'Withheld by strict mode'
