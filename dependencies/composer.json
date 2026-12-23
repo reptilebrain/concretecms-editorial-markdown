@@ -4,7 +4,7 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "league/html-to-markdown": "^5.2"
+        "league/html-to-markdown": "^5.2.7"
     },
     "require-dev": {
         "guzzlehttp/psr7": "^3.6"

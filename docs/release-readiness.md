@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.5.1
+
+Check the text index and both JSON route configurations against incremental documents before and after queue processing. Verify pagination, guest revocation, restoration and verifier downtime. Confirm that a table with 65,536 rows still permits snapshots and that 65,537 rows force live validation. Compare index contents with live validation and test concurrent permission changes.
+
 ## 0.5.0
 
 Check the default tolerant policy on a new Dashboard configuration and the strict fallback on upgrade from 0.4.3. Verify that strict mode omits partial pages from both lists. Review newly supported blocks, custom mappings, ignored Search blocks and mixed HTML. Check guest access after revoking page, block and file permissions.

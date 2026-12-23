@@ -154,7 +154,10 @@ final class ExportStore
         if ($isIndex ? !($settings['text_index'] ?? true) : !$listing && !empty($settings['html_only'])) {
             return null;
         }
-        if (!$isIndex && app('config/database')->get('editorial_markdown::delivery.incremental', false)) {
+        if (app('config/database')->get('editorial_markdown::delivery.incremental', false)) {
+            if ($isIndex) {
+                return $this->incrementalIndex(!empty($settings['html_only']));
+            }
             $reader = app(ExportReader::class);
             return $listing ? ($reader->canList($path) ? '' : null) : $reader->read($path);
         }
@@ -220,6 +223,24 @@ final class ExportStore
             }
         }
         return $pages ? $this->index(app('site')->getDefault()->getSiteName(), $pages, !empty($settings['html_only'])) : null;
+    }
+
+    private function incrementalIndex(bool $htmlOnly): ?string
+    {
+        $pages = [];
+        $after = 0;
+        try {
+            do {
+                // Consume the lookahead row too. The cursor advances even across withheld pages.
+                [$items, $after, $more] = CatalogScan::verified(['limit' => 25], $after);
+                foreach ($items as $item) {
+                    $pages[parse_url($item['markdown'], PHP_URL_PATH)] = $item;
+                }
+            } while ($more);
+        } catch (\Throwable $error) {
+            throw new IndexUnavailable('Could not verify the incremental index.', 0, $error);
+        }
+        return $pages ? $this->index(app('site')->getDefault()->getSiteName(), $pages, $htmlOnly) : null;
     }
 
     private function readIndexSnapshot(string $directory, string $generation, string $revision, string $available, array $candidates): ?array

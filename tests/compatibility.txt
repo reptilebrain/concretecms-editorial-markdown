@@ -1,4 +1,4 @@
-Inputs 712d9e2bb2ef9588a0e910f5b7060b1ad732d0eb11a6adb7cee1e092736bdc39
+Inputs 874d3e085902b5ede574b14434f2657cab407b4acd105969cced75f14f97ceeb
 Tested 2026-12-23
 Core 9.5.5 e2fa77174ad2af211878add813f054d5097faf36 reports 9.5.5
 Editorial output regressions passed.
@@ -22,6 +22,7 @@ PASS: corrupt object repaired and withdrawn paths reused.
 PASS: native signal, repeat migration and incremental worker.
 PASS: Scheduled Dashboard, export report, index and advanced controls.
 PASS: Dashboard registration, queue, dry-run, report and guest HTML discovery.
+PASS: snapshot capacity boundary, live revocation and restoration.
 PASS: direct Markdown 404, index 503 with Retry-After, then filtered 200.
 PASS: an independently warmed snapshot returns filtered 200 in the original request.
 PASS: bundled guest verifier excludes the revoked page.
@@ -44,6 +45,7 @@ PASS: corrupt object repaired and withdrawn paths reused.
 PASS: native signal, repeat migration and incremental worker.
 PASS: Scheduled Dashboard, export report, index and advanced controls.
 PASS: Dashboard registration, queue, dry-run, report and guest HTML discovery.
+PASS: snapshot capacity boundary, live revocation and restoration.
 PASS: direct Markdown 404, index 503 with Retry-After, then filtered 200.
 PASS: an independently warmed snapshot returns filtered 200 in the original request.
 PASS: bundled guest verifier excludes the revoked page.
@@ -66,6 +68,7 @@ PASS: corrupt object repaired and withdrawn paths reused.
 PASS: native signal, repeat migration and incremental worker.
 PASS: Scheduled Dashboard, export report, index and advanced controls.
 PASS: Dashboard registration, queue, dry-run, report and guest HTML discovery.
+PASS: snapshot capacity boundary, live revocation and restoration.
 PASS: direct Markdown 404, index 503 with Retry-After, then filtered 200.
 PASS: an independently warmed snapshot returns filtered 200 in the original request.
 PASS: bundled guest verifier excludes the revoked page.
@@ -88,6 +91,7 @@ PASS: corrupt object repaired and withdrawn paths reused.
 PASS: native signal, repeat migration and incremental worker.
 PASS: Scheduled Dashboard, export report, index and advanced controls.
 PASS: Dashboard registration, queue, dry-run, report and guest HTML discovery.
+PASS: snapshot capacity boundary, live revocation and restoration.
 PASS: direct Markdown 404, index 503 with Retry-After, then filtered 200.
 PASS: an independently warmed snapshot returns filtered 200 in the original request.
 PASS: bundled guest verifier excludes the revoked page.

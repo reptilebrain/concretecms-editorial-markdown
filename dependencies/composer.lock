@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e98e4aab5e67d4bf26395994a546ed08",
+    "content-hash": "b6779edced325808588e41d7a1ab7597",
     "packages": [
         {
             "name": "league/html-to-markdown",
-            "version": "5.2.5",
+            "version": "5.2.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/html-to-markdown.git",
-                "reference": "28f003794669dd58997a480e569422f499342b0e"
+                "reference": "447070ed7dbd13349f13288a859ac634b4304f4e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/html-to-markdown/zipball/28f003794669dd58997a480e569422f499342b0e",
-                "reference": "28f003794669dd58997a480e569422f499342b0e",
+                "url": "https://api.github.com/repos/thephpleague/html-to-markdown/zipball/447070ed7dbd13349f13288a859ac634b4304f4e",
+                "reference": "447070ed7dbd13349f13288a859ac634b4304f4e",
                 "shasum": ""
             },
             "require": {
@@ -74,7 +74,7 @@
             ],
             "support": {
                 "issues": "https://github.com/thephpleague/html-to-markdown/issues",
-                "source": "https://github.com/thephpleague/html-to-markdown/tree/5.2.5"
+                "source": "https://github.com/thephpleague/html-to-markdown/tree/5.2.7"
             },
             "funding": [
                 {
@@ -90,7 +90,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-16T12:23:52+00:00"
+            "time": "2026-12-22T02:39:05+00:00",
+            "published-time": "2026-12-22T02:41:03+00:00"
         }
     ],
     "packages-dev": [
@@ -566,5 +567,5 @@
     "prefer-lowest": false,
     "platform": {},
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

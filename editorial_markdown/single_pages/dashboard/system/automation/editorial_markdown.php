@@ -138,12 +138,12 @@ $copy = static function (string $id, string $label): void {
                     <?php } ?>
                 </select>
                 <p class="form-text"><?= t('Saving tests the selected verifier again. No automatic switching occurs.') ?></p>
-                <p><?= t('Schedule the worker. If you publish a text index, schedule its export separately. Run a complete scan after changing settings.') ?></p>
+                <p><?= t('Schedule the worker and run a complete scan after changing settings. The text index uses the same updates as your pages.') ?></p>
                 <code>task:export-editorial-markdown --incremental</code>
             </div>
         <?php } ?>
     <?php if (!$direct) { ?>
-        <div class="mb-3" data-requires="text_index" data-modes="stored incremental">
+        <div class="mb-3" data-requires="text_index" data-modes="stored">
             <?= $form->label('index_snapshot', t('Saved index checks')) ?>
             <?= $form->select('index_snapshot', [t('Live validation'), t('MariaDB snapshot with live fallback')], (int) $settings['index_snapshot'], ['form' => 'markdown-save']) ?>
             <p class="form-text"><?= t('Use snapshots only after reviewing all code, permissions and external inputs. Apply this choice with Save settings.') ?></p>
@@ -159,7 +159,7 @@ $copy = static function (string $id, string $label): void {
         <p><?= $direct ? t('Turn on publishing and save to see your links.') : t('Turn on publishing, save and run the first export to publish your links.') ?></p>
     <?php } else { ?>
         <p><?= t('Copy a URL into a private window to test it as a guest. Signed-in requests may return a 404.') ?></p>
-        <?php if (!$direct && !$report) { ?>
+        <?php if ($mode === 'stored' && !$report) { ?>
             <p><?= t('These addresses require a successful export.') ?></p>
         <?php } ?>
         <?php foreach (['home' => [$homeUrl, t('Home page'), t('Copy home URL')], 'index' => [$indexUrl, t('Website content index'), t('Copy index URL')], 'catalog' => [$catalogUrl, t('Page list for apps (JSON)'), t('Copy list URL')]] as $key => [$target, $label, $button]) { ?>
@@ -246,8 +246,8 @@ $copy = static function (string $id, string $label): void {
             <?php } ?>
         </p>
     <?php } ?>
-    <?php if (!$direct && (!$incremental || $indexEnabled)) { ?>
-        <h4><?= $incremental ? t('Last text index export') : t('Last export') ?></h4>
+    <?php if ($mode === 'stored') { ?>
+        <h4><?= t('Last export') ?></h4>
         <?php if (!$report) { ?>
             <p><?= t('No recorded export yet.') ?></p>
         <?php } else { ?>
@@ -256,13 +256,10 @@ $copy = static function (string $id, string $label): void {
         <?php if ($pending) { ?>
             <p><?= t('Waiting for the next scheduled CLI export.') ?></p>
         <?php } ?>
-        <?php if ($failed) { ?>
-            <a class="text-danger" href="#markdown-queue"><?= t('Failed jobs (%d). Review the queue.', $failed) ?></a>
-        <?php } ?>
         <?php if ($enabled && $canExport) { ?>
             <form method="post" action="<?= h($view->action('save')) ?>">
                 <?php $token->output('editorial_markdown_save'); ?>
-                <button class="btn btn-outline-primary" name="operation" value="export"><?= $incremental ? t('Export text index now') : t('Run export now') ?></button>
+                <button class="btn btn-outline-primary" name="operation" value="export"><?= t('Run export now') ?></button>
                 <span class="form-text"><?= t('Manual exports have a 20-second limit.') ?></span>
             </form>
         <?php } elseif ($enabled) { ?>
@@ -270,10 +267,13 @@ $copy = static function (string $id, string $label): void {
         <?php } ?>
     <?php } ?>
     <?php if (!$direct) { ?>
-        <?php if (!$pending && $enabled && (!$incremental || $indexEnabled)) { ?>
+        <?php if ($failed) { ?>
+            <a class="text-danger" href="#markdown-queue"><?= t('Failed jobs (%d). Review the queue.', $failed) ?></a>
+        <?php } ?>
+        <?php if (!$pending && $enabled && !$incremental) { ?>
             <form method="post" action="<?= h($view->action('save')) ?>">
                 <?php $token->output('editorial_markdown_save'); ?>
-                <button class="btn btn-outline-secondary" name="operation" value="rebuild"><?= $incremental ? t('Queue a text index rebuild') : t('Queue a full rebuild') ?></button>
+                <button class="btn btn-outline-secondary" name="operation" value="rebuild"><?= t('Queue a full rebuild') ?></button>
             </form>
         <?php } ?>
 <?php if (!empty($queueUnavailable)) { ?>

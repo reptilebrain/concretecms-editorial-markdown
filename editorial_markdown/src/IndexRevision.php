@@ -10,6 +10,9 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class IndexRevision
 {
+    private const MAX_DIGEST_BYTES = 4194304;
+    private const ROW_DIGEST_BYTES = 64;
+
     // These are runtime bookkeeping, outside the editorial sources.
     private const BOOKKEEPING = ['Logs', 'Sessions', 'SystemDatabaseQueryLog', 'EditorialMarkdownExports', 'EditorialMarkdownScan', 'EditorialMarkdownEdges', 'EditorialMarkdownSignals', 'EditorialMarkdownJobs'];
 
@@ -32,9 +35,23 @@ final class IndexRevision
         }
     }
 
+    private function exceedsCapacity(): bool
+    {
+        // Check before loading column metadata. The probe can veto reuse, never authorize it.
+        $tables = $this->database->fetchFirstColumn(
+            "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'",
+        );
+        $limit = intdiv(self::MAX_DIGEST_BYTES, self::ROW_DIGEST_BYTES);
+        $probes = [];
+        foreach (array_diff($tables, self::BOOKKEEPING) as $table) {
+            $probes[] = '(SELECT 1 FROM ' . $this->database->quoteIdentifier($table) . ' LIMIT 1 OFFSET ' . $limit . ')';
+        }
+        return !$probes || (bool) $this->database->fetchOne(implode(' UNION ALL ', $probes) . ' LIMIT 1');
+    }
+
     private function fingerprint(array $settings, array $filesToWatch): ?string
     {
-        if ($this->database->fetchOne('SELECT 1 FROM PermissionDurationObjects LIMIT 1')) {
+        if ($this->database->fetchOne('SELECT 1 FROM PermissionDurationObjects LIMIT 1') || $this->exceedsCapacity()) {
             return null;
         }
         $now = app('helper/date')->getOverridableNow();
@@ -70,13 +87,14 @@ final class IndexRevision
         }
         // A single statement reads one database snapshot, including concurrent commits as seen by this request.
         $digests = $this->database->fetchAllAssociative(
-            'SET STATEMENT group_concat_max_len = 4194304 FOR ' . implode(' UNION ALL ', $queries),
+            'SET STATEMENT group_concat_max_len = ' . self::MAX_DIGEST_BYTES . ' FOR ' . implode(' UNION ALL ', $queries),
         );
         if (count($digests) !== count($tables)) {
             return null;
         }
+        // Tables can grow after the probe. Check the actual bytes in the fingerprint statement.
         foreach ($digests as $digest) {
-            if ((int) $digest['rows_count'] * 64 !== (int) $digest['bytes_count']) {
+            if ((int) $digest['rows_count'] * self::ROW_DIGEST_BYTES !== (int) $digest['bytes_count']) {
                 return null;
             }
         }

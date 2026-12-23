@@ -22,6 +22,25 @@ if (PHP_SAPI !== 'cli' || !getenv('MARKDOWN_TEST_DIR') || !$origin || !str_start
     throw new RuntimeException('Run only in the disposable integration database.');
 }
 
+if ($args[0] === 'capacity') {
+    $settings = ['index_snapshot' => true] + app(ArticleSource::class)->settings();
+    $revision = app(IndexRevision::class);
+    $db->executeStatement('CREATE TABLE SnapshotCapacity (id INT PRIMARY KEY) ENGINE=InnoDB');
+    try {
+        $db->executeStatement('INSERT INTO SnapshotCapacity SELECT seq FROM seq_1_to_65536');
+        if ($revision->read($settings) === null) {
+            throw new RuntimeException('An exact-fit table must allow a snapshot.');
+        }
+        $db->executeStatement('INSERT INTO SnapshotCapacity VALUES (65537)');
+        if ($revision->read($settings) !== null) {
+            throw new RuntimeException('An oversized table must disable snapshot reuse.');
+        }
+    } finally {
+        $db->executeStatement('DROP TABLE SnapshotCapacity');
+    }
+    return 0;
+}
+
 [$mode, $pages, $rows] = $args;
 $pages = (int) $pages;
 $rows = (int) $rows;

@@ -23,7 +23,9 @@ The operator profile keeps a derived representation in private storage.
 
 Dashboard enables the worker configuration and document reader together. Operators can [stage the reader switch](installation.md#switch-the-document-reader) separately. Incremental Markdown requests enter ExportStore. With incremental delivery enabled, ExportReader looks up a ready record by default site and path hash, verifies the live guest selection, page identity, approved version and fingerprint, and checks the SHA-256 digest of the private object. A second lookup rejects records changed during validation. An unavailable document stays unavailable until a valid record exists. Only the CLI writer creates object directories.
 
-When the text index is enabled, schedule its ordinary export separately. The incremental worker updates individual documents and does not rebuild the text index.
+In incremental mode the default JSON route uses CatalogScan without requiring an operator prefix. It reads up to 25 candidates plus one lookahead row. It checks ready exports against the live guest source, then sends the selected IDs to a single independent CLI or PHP-FPM verifier per nonempty batch. Only matching results survive. The lookahead remains available to the next cursor. Changes to publishing settings abort the response.
+
+Incremental delivery builds the complete text response on request from the same verified page records as the JSON list. It scans candidates in batches even when JSON is disabled. A failed verification service returns 503 without a partial list or fallback to an older full export. Separate requests can observe different queue states during an update.
 
 ## Optional alternate links
 

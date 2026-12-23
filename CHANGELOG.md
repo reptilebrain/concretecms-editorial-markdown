@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-23
+
+### Security
+
+- Require `league/html-to-markdown` 5.2.7 or a newer compatible release. The bundled converter is updated to 5.2.7.
+
+### Changed
+
+- Optional index snapshots now skip database hashing when any included table exceeds the digest capacity. The index falls back to live validation.
+- The default incremental JSON page list now groups guest checks in one independent verification request per nonempty batch. No custom URL prefix is required.
+
+### Fixed
+
+- Incremental delivery now serves the text index, JSON list and documents from the same verified page records. The incremental worker is the only scheduled job required in this mode.
+
 ## 0.5.0 - 2026-12-23
 
 ### Added

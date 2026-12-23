@@ -90,7 +90,7 @@ for backend in cli fpm; do
         grep -Fq 'Dedicated PHP-FPM pool — Verified' "$page"
     fi
     save_mode incremental "$backend"
-    grep -q 'Export text index now' "$page"
+    if grep -Eq 'Export text index now|Queue a text index rebuild' "$page"; then exit 1; fi
     grep -q 'id="markdown-queue"' "$page"
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
@@ -100,6 +100,8 @@ for backend in cli fpm; do
     fixture dashboard-restore
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
+    # Exercise the default Dashboard JSON route without an operator prefix.
+    sed -i "s|'prefix'=>'/markdown',||" "$config"
     source /suite/publishing.sh
     concrete task:export-editorial-markdown --incremental
     if [[ $backend == fpm ]]; then
@@ -110,6 +112,8 @@ for backend in cli fpm; do
         kill -QUIT "$guest"
         wait "$guest"
         test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404
+        test "$(curl -sS -o "$test_dir/failed-list" -w '%{http_code}' "$catalog")" = 503
+        test "$(cat "$test_dir/failed-list")" = '{}'
         ui "$settings"
         grep -Fq 'value="fpm" selected disabled>' "$page"
         grep -Fq 'private PHP-FPM check failed' "$page"
