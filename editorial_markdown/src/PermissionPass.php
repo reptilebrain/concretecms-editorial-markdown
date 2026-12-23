@@ -48,6 +48,8 @@ final class PermissionPass
         } else {
             $cache->getItem('permission_keys')->set($this->copies($this->templates))->save();
         }
+        // Only direct catalog scans create a permission pass.
+        NodeBatch::prime();
     }
 
     public function verify(): void
