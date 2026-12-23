@@ -140,7 +140,7 @@ final class ArticleSource
     }
 
     /** @return array|null Null means this article is no longer eligible. */
-    public function read(?array $settings = null, bool $discovery = false): ?array
+    public function read(?array $settings = null, bool $discovery = false, ?SelectionCheck $selection = null): ?array
     {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
@@ -178,6 +178,7 @@ final class ArticleSource
         if (($page->getCollectionPath() ?: '/') !== $path) {
             return null;
         }
+        $selection?->record($page);
         $site = $page->getSite();
         $base = rtrim((string) $site->getSiteCanonicalURL(), '/');
         if (!preg_match('~^https?://[^/]+$~D', $base)) {

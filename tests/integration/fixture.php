@@ -314,6 +314,29 @@ if ($action === 'dashboard-clean') {
     Page::getByPath('/example')->delete();
     return 0;
 }
+if (in_array($action, ['choices-reset', 'choices-exclude', 'choices-unlist'], true)) {
+    $config = app('config/database');
+    if ($action === 'choices-reset') {
+        if (!$config->get('editorial_markdown::pilot.catalog_key')) {
+            $config->save('editorial_markdown::pilot.catalog_key', bin2hex(random_bytes(32)));
+        }
+        $config->save('editorial_markdown::delivery.incremental', false);
+        $config->save('editorial_markdown::pilot.incremental', false);
+        // The test converter uses page_title, which Dashboard defaults may ignore.
+        $config->save('editorial_markdown::pilot.ignored_blocks.0', 'form');
+        $config->save('editorial_markdown::pilot.delivery', 'direct');
+        $config->save('editorial_markdown::pilot.text_index', true);
+        $config->save('editorial_markdown::pilot.catalog', true);
+    }
+    $page = Page::getByPath('/revocable', 'ACTIVE');
+    if ($action !== 'choices-unlist') {
+        $page->setAttribute('editorial_markdown_export', $action === 'choices-exclude' ? 'Exclude' : 'Automatic');
+    }
+    if ($action !== 'choices-exclude') {
+        $page->setAttribute('exclude_search_index', $action === 'choices-unlist' ? 1 : 0);
+    }
+    return 0;
+}
 if ($action === 'seed') {
     app('config')->save('concrete.seo.url_rewriting', true);
     app('config')->save('concrete.permissions.model', 'advanced');

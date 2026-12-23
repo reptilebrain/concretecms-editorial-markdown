@@ -91,9 +91,10 @@ final class DirectCatalog
             $checks[$id] = [$profile, $source['fingerprint']];
         }
         // Never rely on the candidate list's request cache for final authorization.
+        $selection = new SelectionCheck(true);
         foreach ($checks as $id => [$profile, $fingerprint]) {
             try {
-                $fresh = DirectReader::read($profile, true);
+                $fresh = DirectReader::read($profile, true, $selection);
                 if (!$fresh || $fresh['fingerprint'] !== $fingerprint) {
                     unset($items[$id]);
                 }
@@ -103,6 +104,9 @@ final class DirectCatalog
         }
         if (!DirectReader::current($settings)) {
             throw new RuntimeException('Discovery settings changed.');
+        }
+        foreach ($selection->changedPages() as $id) {
+            unset($items[$id]);
         }
         return [$items, $after, $more];
     }

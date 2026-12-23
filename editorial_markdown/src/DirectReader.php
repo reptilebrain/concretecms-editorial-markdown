@@ -56,12 +56,13 @@ final class DirectReader
             }
         }
         $body = $hit ? '' : EditorialHtml::markdown($first, $settings['autoload']);
-        $last = self::read($profile, $discovery);
+        $selection = new SelectionCheck($discovery);
+        $last = self::read($profile, $discovery, $selection);
         if (!$last || $last['fingerprint'] !== $first['fingerprint']) {
             return null;
         }
 
-        if (!self::current($settings)) {
+        if (!self::current($settings) || $selection->changedPages()) {
             return null;
         }
         if ($item && !$hit) {
@@ -85,7 +86,7 @@ final class DirectReader
         return is_array($stored) && ArticleSource::normalizeSettings($stored) === $settings;
     }
 
-    public static function read(array $profile, bool $discovery = false): ?array
+    public static function read(array $profile, bool $discovery = false, ?SelectionCheck $selection = null): ?array
     {
         $app = app();
         $outer = $app->make(EntityManagerInterface::class);
@@ -117,7 +118,7 @@ final class DirectReader
         self::$active = true;
         try {
             $reset();
-            $source = $app->make(ArticleSource::class)->read($profile, $discovery);
+            $source = $app->make(ArticleSource::class)->read($profile, $discovery, $selection);
             if (!empty($source['files'])) {
                 // A fresh object can still reuse permission decisions cached by file ID.
                 $reset();
