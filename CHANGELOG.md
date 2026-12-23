@@ -4,6 +4,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+### Fixed
+
+- Incremental delivery now serves the text index, JSON list and documents from the same verified page records. The incremental worker is the only scheduled job required in this mode.
+
 ## 0.5.0 - 2026-12-23
 
 ### Added

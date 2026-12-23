@@ -14,6 +14,21 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class CatalogScan
 {
+    public static function verified(array $params, int $after): array
+    {
+        [$items, $last, $more] = self::scan($params, $after);
+        if ($items) {
+            // Concrete caches permissions within a request. Validate independently after scanning.
+            $fresh = GuestVerifier::recheck($params, $after, array_keys($items));
+            foreach ($items as $id => $item) {
+                if (($fresh[$id] ?? null) !== $item) {
+                    unset($items[$id]);
+                }
+            }
+        }
+        return [$items, $last, $more];
+    }
+
     public static function scan(array $params, int $after, ?array $selected = null): array
     {
         $site = app('site')->getDefault();

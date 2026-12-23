@@ -80,16 +80,7 @@ final class Catalog
         }
         [$items, $last, $more] = $direct
             ? DirectCatalog::scan($direct, $after, $params['limit'])
-            : CatalogScan::scan($params, $after);
-        if (!$direct && $items) {
-            // Concrete caches permissions within a request. Validate independently after scanning.
-            $fresh = GuestVerifier::recheck($params, $after, array_keys($items));
-            foreach ($items as $id => $item) {
-                if (($fresh[$id] ?? null) !== $item) {
-                    unset($items[$id]);
-                }
-            }
-        }
+            : CatalogScan::verified($params, $after);
         $htmlOnly = !empty($direct['html_only']) || (!$direct && app('config/database')->get('editorial_markdown::pilot.html_only', false));
         $bytes = 0;
         $results = [];

@@ -99,7 +99,7 @@ Stop workers and back up the database, private store and installed package befor
 
 A versioned table comment identifies the package schema. A conflicting name stops migration or removal before any queue DDL runs. Investigate the existing table and restore from backup if needed. Never relabel an unrelated table. MariaDB DDL commits implicitly. After an interrupted migration, correct the cause and retry the package update. Existing owned tables, jobs and checkpoints survive a repeated migration.
 
-For an isolated installation, select **Incremental export** in [Dashboard settings](configuration.md#choosing-a-delivery-mode). This enables event capture and switches the public reader together. Before saving, prepare the scheduled tasks and the chosen verifier. After saving, run the worker until the scan wraps, verify the queue and build the text index. Documents can return 404 during preparation. To stage the queue before changing the reader, follow the separate operator steps below.
+For an isolated installation, select **Incremental export** in [Dashboard settings](configuration.md#choosing-a-delivery-mode). This enables event capture and switches the public reader together. Before saving, prepare the scheduled tasks and the chosen verifier. After saving, run the worker until the scan wraps, verify the queue and check the enabled formats as a guest. Documents can return 404 during preparation. To stage the queue before changing the reader, follow the separate operator steps below.
 
 For a standard site choose **Update changed pages only** under [Content updates](configuration.md#choosing-a-delivery-mode). Saving enables the worker configuration and document reader together. Provision the verifier and schedule before enabling this mode.
 
@@ -109,7 +109,7 @@ For a staged operator migration, first enable `incremental` in the private `pilo
 php concrete/bin/concrete task:export-editorial-markdown --incremental
 ```
 
-Each invocation processes up to 50 jobs within a cooperative five-second budget. A single operation can overrun the budget. Run again to continue. Page updates, approvals, moves, block edits and file title or description changes can signal work. Reconciliation checks for missed changes when the queue drains. The worker tracks internal content links in Main and does not guarantee complete dependency coverage for custom blocks. Keep the normal build running for the configured text index and rollback.
+Each invocation processes up to 50 jobs within a cooperative five-second budget. A single operation can overrun the budget. Run again to continue. Page updates, approvals, moves, block edits and file title or description changes can signal work. Reconciliation checks for missed changes when the queue drains. The worker tracks internal content links in Main and does not guarantee complete dependency coverage for custom blocks. The incremental worker supplies every enabled format. Before switching back to scheduled full exports, prepare a fresh full build.
 
 ### Switch the document reader
 
@@ -121,7 +121,7 @@ In a site-specific Concrete CLI configuration script, after checking the canonic
 app('config/database')->save('editorial_markdown::delivery.incremental', true);
 ```
 
-Check a public document, a restricted document and a newly published edit as a guest. Requests use the path hash and default site, verify the live guest source and private object, repeat verification in a fresh guest context and confirm the same site, page, generation, fingerprint and digest before the final record check. The reader writes no files. Missing, stale, withdrawn or corrupt objects return an empty 404 even when a valid legacy copy exists. The configured text index follows its own build cycle and can lag behind a per-page update. Paginated discovery requires separate configuration.
+Check a public document, a restricted document and a newly published edit as a guest. Requests use the path hash and default site, verify the live guest source and private object, repeat verification in a fresh guest context and confirm the same site, page, generation, fingerprint and digest before the final record check. The reader writes no files. Missing, stale, withdrawn or corrupt objects return an empty 404 even when a valid legacy copy exists. The text index and JSON list use the same verified page records. Neither requires a separate build. Paginated discovery requires separate configuration.
 
 Even with paginated discovery disabled, incremental delivery needs process creation and a compatible CLI at `PHP_BINDIR/php` or the [private FPM verifier](#private-fpm-verifier). A failed verification returns an empty 404 for a document. HTML alternate links use only the local availability check. They disclose no document body and do not start a second guest. After fixing storage, requeue a corrupt export to replace it atomically. Withdrawn records retain their dependencies and release their paths for reuse.
 
@@ -148,7 +148,7 @@ return [
 - Each result has `title`, `url` and `markdown`. Follow `next_cursor` by repeating the filters and limit and adding `cursor`. Stop at null and cap the number of requests. A sparse browse page may be empty and still have a continuation. Cursors expire after 15 minutes. Rotating the key invalidates them.
 - Use GET or HEAD without credentials. A bad query or cursor returns 400. A failed verification returns 503 with Retry-After. Check that a known restricted page stays absent while the worker is stopped. Check both endpoints after changing permissions.
 
-Remove the prefix setting and clear Concrete configuration caches to disable the routes. Leave the existing text index and its normal build in place until its consumers have migrated. The package does not edit an existing llms.txt.
+Remove the prefix setting and clear Concrete configuration caches to disable the routes. Removing the prefix does not disable the text index. The package does not edit an existing llms.txt.
 
 ### Private FPM verifier
 

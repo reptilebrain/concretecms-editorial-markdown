@@ -1,6 +1,6 @@
 # Index performance
 
-The measurements below concern stored text indexes. On-demand lists use [bounded pagination](configuration.md#direct-discovery) and need no snapshot or warmer. For stored indexes, start with live validation. Consider a snapshot for a large, mostly static index only after measuring it on a representative copy. A small editorial site with large unrelated tables can spend more time checking the database than reading the pages. Benchmark the warmer separately because it also computes revisions when nothing changes.
+The measurements below concern scheduled full exports. In incremental mode the text index checks all candidates in batches on each request. Its cost grows with the site. Prefer paginated JSON for large collections. On-demand lists use [bounded pagination](configuration.md#direct-discovery) and need no snapshot or warmer. For stored indexes, start with live validation. Consider a snapshot for a large, mostly static index only after measuring it on a representative copy. A small editorial site with large unrelated tables can spend more time checking the database than reading the pages. Benchmark the warmer separately because it also computes revisions when nothing changes.
 
 ## Measured on 2026-12-15
 

@@ -145,6 +145,8 @@ printf 'PASS: an independently warmed snapshot returns filtered 200 in the origi
 # The first worker run prebuilt the two page records with the pilot enabled.
 fixture queue-enable
 fixture delivery-on
+fetch -f "$origin/llms.txt" > "$test_dir/worker-index"
+assert_filtered "$test_dir/worker-index"
 fetch -f "$origin/markdown/pages" > "$test_dir/catalog.json"
 php -r '
 $items = json_decode(file_get_contents($argv[1]), true, 16, JSON_THROW_ON_ERROR);
@@ -166,12 +168,22 @@ fixture restore
 fetch -f "$origin/revocable.md" | grep -F 'Revocable content.'
 echo "PASS: in-flight direct Markdown withheld on guest revocation."
 fixture queue-update
+for listing in llms.txt markdown/pages; do
+  fetch -f "$origin/$listing" > "$test_dir/stale-list"
+  grep -Fq 'Revocable' "$test_dir/stale-list"
+  if grep -Fq 'always-public.md' "$test_dir/stale-list"; then exit 1; fi
+done
 [[ "$(fetch -o "$test_dir/stale.md" -w '%{http_code}' "$origin/always-public.md")" == 404 ]]
 test ! -s "$test_dir/stale.md"
 fetch -f "$origin/always-public" > "$test_dir/stale.html"
 if grep -Fq 'type="text/markdown"' "$test_dir/stale.html"; then exit 1; fi
 concrete task:export-editorial-markdown --incremental
 fetch -f "$origin/always-public.md" | grep -F 'New public heading'
+for listing in llms.txt markdown/pages; do
+  fetch -f "$origin/$listing" > "$test_dir/current-list"
+  grep -Fq 'New public heading' "$test_dir/current-list"
+  grep -Fq 'always-public.md' "$test_dir/current-list"
+done
 test "$(cat "$test_dir/exports/active")" = "$generation"
 echo "PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild."
 

@@ -33,7 +33,7 @@ Open **Content updates** to see which modes this host can run. Unavailable choic
 - All modes need a canonical site URL and readable converter dependencies.
 - **When requested** works when web PHP cannot start processes and the host has no private pool.
 - **On a schedule** also needs Pretty URLs and private writable storage. If no directory is configured, Dashboard checks whether it can create one beside the web root. The host can run an external CLI scheduler even if the web process cannot start PHP CLI. Confirm that schedule separately.
-- **Update changed pages only** adds a live guest verification requirement. Dashboard checks the CLI process functions and executable before probing CLI. It probes PHP-FPM only when a private pool has been configured. A working verifier does not prove that the incremental worker or index job is scheduled.
+- **Update changed pages only** adds a live guest verification requirement. Dashboard checks the CLI process functions and executable before probing CLI. It probes PHP-FPM only when a private pool has been configured. A working verifier does not prove that the incremental worker is scheduled.
 
 If the saved verifier fails, Dashboard flags the installation and keeps the saved selection visible. Restore that verifier, explicitly select a verified replacement, or pause delivery by clearing **Publish the selected formats** and saving. The server rechecks the requested mode and verifier when enabling delivery.
 
@@ -45,7 +45,7 @@ If the saved verifier fails, Dashboard flags the installation and keeps the save
 
 Choose **Content updates → Update method** and save. This applies to site-wide profiles. Legacy single-article profiles keep their current mode. On demand needs no server changes. The other modes require Pretty URLs, writable private storage and scheduled tasks. Switching profiles can invalidate exports immediately. Plan the switch during a maintenance window, keep the old profile and storage for rollback, and verify as a signed-out guest.
 
-For incremental delivery, provision the [worker](installation.md#incremental-queue) first. Schedule the incremental task. Schedule the ordinary export too if the text index is enabled. After saving, run the worker until one complete scan has finished with no queued or failed jobs. Rebuild an enabled text index separately. A successful text index report alone does not establish document availability.
+For incremental delivery, provision the [worker](installation.md#incremental-queue) first. Schedule the incremental task. After saving, run the worker until one complete scan has finished with no queued or failed jobs. Check the selected documents and lists as a guest. They share the same queue and need no separate build.
 
 **Visitor access checks** applies only to incremental delivery. PHP CLI is the default unless the operator has configured a [dedicated PHP-FPM verifier](installation.md#private-fpm-verifier). Update the private script together with the package. The host controls the pool, socket, script and key. Saving tests the requested backend against the current site and package before committing the selection. Failure leaves the previous selection in place. If the pool goes down later, documents are withheld. Select a working verifier explicitly or pause delivery. Neither static nor on-demand pool management can be changed here.
 
@@ -132,7 +132,7 @@ For the article author, configure `public_author_attribute` to read an editorial
 
 ## Index snapshots and prewarming
 
-The optional MariaDB setting `index_snapshot` reuses a previously verified set of index links. The index still checks the active export files, route collisions, database state, and publication time boundaries. A different state causes live validation on the next request. The existing Task regenerates article files, and individual Markdown URLs continue to use live validation.
+For scheduled full exports only, the optional MariaDB setting `index_snapshot` reuses a previously verified set of index links. The index still checks the active export files, route collisions, database state, and publication time boundaries. A different state causes live validation on the next request. The existing Task regenerates article files, and individual Markdown URLs continue to use live validation.
 
 To prewarm the index, place `examples/warm-index.php` outside the web root and run it periodically with Concrete's `c5:exec` in a fresh anonymous CLI process. Set `EDITORIAL_MARKDOWN_WARM_ORIGIN` to the canonical site origin. The warmer refreshes a missing or outdated snapshot using the same validation as an index request. Keep the export Task scheduled separately. Public requests still check the live revision before using a warmed snapshot.
 

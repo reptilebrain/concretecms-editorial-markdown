@@ -90,7 +90,7 @@ for backend in cli fpm; do
         grep -Fq 'Dedicated PHP-FPM pool — Verified' "$page"
     fi
     save_mode incremental "$backend"
-    grep -q 'Export text index now' "$page"
+    if grep -Eq 'Export text index now|Queue a text index rebuild' "$page"; then exit 1; fi
     grep -q 'id="markdown-queue"' "$page"
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'

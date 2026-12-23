@@ -378,7 +378,7 @@ final class EditorialMarkdown extends DashboardPageController
             $settings['index_path'] ??= '/llms-index.txt';
             if ($index) {
                 $settings['index_path'] = trim((string) $this->post('index_path'));
-                if ($current !== 'direct') {
+                if (!$incremental && $current !== 'direct') {
                     $settings['index_snapshot'] = $this->post('index_snapshot') === '1';
                 }
                 $origin = (string) $this->app->make('site')->getDefault()->getSiteCanonicalURL();
@@ -406,7 +406,7 @@ final class EditorialMarkdown extends DashboardPageController
             $database->save('editorial_markdown::delivery.catalog', $catalog);
         });
         $this->flash('success', !$enabled ? t('Delivery disabled.') : ($direct ? t('Direct delivery settings saved.')
-            : ($incremental ? ($index ? t('Run the incremental worker through a complete scan and export the text index.') : t('Run a complete scan to update the selected pages.')) : t('Delivery settings saved. Run an export.'))));
+            : ($incremental ? t('Run the incremental worker through a complete scan to update the selected pages.') : t('Delivery settings saved. Run an export.'))));
         return true;
     }
 
@@ -421,19 +421,19 @@ final class EditorialMarkdown extends DashboardPageController
             if ($action === 'save') {
                 return $this->configure($settings) ? $this->buildRedirect($this->action('view')) : null;
             }
-            if ($settings['delivery'] === 'direct' || (!empty($settings['incremental']) && !($settings['text_index'] ?? true))) {
+            if ($this->mode($settings) !== 'stored') {
                 throw new AccessDeniedHttpException();
             }
             $store = $this->app->make(ExportStore::class);
             if ($action === 'export' && $settings['enabled']) {
                 if (DashboardExport::run()) {
-                    $this->flash('success', $this->mode($settings) === 'incremental' ? t('Text index exported. The incremental worker updates individual pages separately.') : t('Export completed. Review the report and check the index as a guest.'));
+                    $this->flash('success', t('Export completed. Review the report and check the index as a guest.'));
                 } else {
                     $this->flash('warning', t('Could not confirm a complete export. Check the report, Concrete logs and task schedule.'));
                 }
             } elseif ($action === 'rebuild' && $settings['enabled']) {
                 $store->requestRebuild();
-                $this->flash('success', $this->mode($settings) === 'incremental' ? t('Text index rebuild requested. Individual documents still require the incremental worker.') : t('Full rebuild requested for the next scheduled CLI export.'));
+                $this->flash('success', t('Full rebuild requested for the next scheduled CLI export.'));
             } else {
                 throw new \RuntimeException();
             }

@@ -32,7 +32,7 @@ publishing_matrix() {
                     json="$origin/markdown/pages"
                     concrete task:export-editorial-markdown --incremental
                 fi
-                if [[ $method == stored || $list == 1 ]]; then
+                if [[ $method == stored ]]; then
                     concrete task:export-editorial-markdown --rebuild
                 fi
             fi
