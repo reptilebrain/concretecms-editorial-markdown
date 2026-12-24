@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.5.2
+
+Verify that changing a page selection without replacing its page version updates the on-demand document, text index and JSON list. Check that temporary request cache cleanup preserves the outer cache and that either preloaded group entry prevents partial writes. Repeat guest revocation and restoration checks with CLI and PHP-FPM.
+
 ## 0.5.1
 
 Check the text index and both JSON route configurations against incremental documents before and after queue processing. Verify pagination, guest revocation, restoration and verifier downtime. Confirm that a table with 65,536 rows still permits snapshots and that 65,537 rows force live validation. Compare index contents with live validation and test concurrent permission changes.
