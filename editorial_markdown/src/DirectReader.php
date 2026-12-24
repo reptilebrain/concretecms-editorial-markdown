@@ -95,34 +95,15 @@ final class DirectReader
         if (self::$active || $db->isTransactionActive() || !$outer->isOpen() || $app->make('cache/request') !== $cache) {
             throw new RuntimeException('Unexpected guest state.');
         }
-        $pool = $cache->getPool();
-        $driver = $pool->getDriver();
-        $original = $pool->getNamespace();
-        $scope = null;
-        $discard = static function () use ($pool, $driver, &$scope): void {
-            if ($scope === null) {
-                return;
-            }
-            // Never clear the default namespace or a namespace owned by a listener.
-            if ($pool->getDriver() !== $driver || $pool->getNamespace() !== $scope || !$pool->clear()) {
-                throw new RuntimeException('Request cache scope changed.');
-            }
-        };
-        $reset = static function () use ($pool, $discard, &$scope): void {
-            $discard();
-            $scope = 'em' . bin2hex(random_bytes(16));
-            if (!$pool->setNamespace($scope) || $pool->getNamespace() !== $scope) {
-                throw new RuntimeException('Cannot scope request cache.');
-            }
-        };
+        $scope = new RequestCacheScope($cache->getPool());
         self::$active = true;
         try {
-            $reset();
+            $scope->reset();
             $permissions?->prime();
             $source = ($reader ?? $app->make(ArticleSource::class))->read($profile, $discovery, $selection);
             if (!empty($source['files'])) {
                 // A fresh object can still reuse permission decisions cached by file ID.
-                $reset();
+                $scope->reset();
                 $permissions?->prime();
                 $local = EntityManager::create($db, $outer->getConfiguration(), $db->getEventManager());
                 foreach ($source['files'] as $id => $expected) {
@@ -142,10 +123,9 @@ final class DirectReader
             return $source;
         } finally {
             try {
-                $discard();
+                $scope->close();
             } finally {
                 self::$active = false;
-                $pool->setNamespace($original === false ? null : $original);
             }
         }
     }

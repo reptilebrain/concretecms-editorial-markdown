@@ -65,12 +65,19 @@ SQL;
         if ($nodes['group']->treeID !== $nodes['group_folder']->treeID || $nodes['group']->treeNodeParentID !== $nodes['group_folder']->treeNodeID) {
             return false;
         }
-        foreach ($nodes as $node) {
+        $items = [];
+        foreach ($nodes as $type => $node) {
             $item = $cache->getItem('tree/node/' . $node->treeNodeID);
             if ($item->isHit()) {
                 return false;
             }
-            $cache->save($item->set($node));
+            $items[$type] = $item;
+        }
+        // A failed write must abort the read so DirectReader discards the entire scope.
+        foreach ($items as $type => $item) {
+            if (!$cache->save($item->set($nodes[$type]))) {
+                throw new \RuntimeException('Cannot cache group hierarchy.');
+            }
         }
         return true;
     }

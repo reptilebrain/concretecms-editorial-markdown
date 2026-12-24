@@ -57,19 +57,15 @@ final class PermissionPass
         if ($this->templates === null) {
             return;
         }
-        $pool = app('cache/request')->getPool();
-        $old = $pool->getNamespace();
-        if (!$pool->setNamespace('check' . bin2hex(random_bytes(16)))) {
-            throw new \RuntimeException('Scope failed');
-        }
+        $scope = new RequestCacheScope(app('cache/request')->getPool());
         try {
+            $scope->reset();
             $fresh = $this->copies(Key::loadAll());
             if ($fresh === null || $fresh != $this->templates) {
                 throw new \RuntimeException('Permission metadata changed');
             }
         } finally {
-            $pool->clear();
-            $pool->setNamespace($old === false ? null : $old);
+            $scope->close();
         }
     }
 }

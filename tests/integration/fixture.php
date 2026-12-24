@@ -26,6 +26,10 @@ if (PHP_SAPI !== 'cli' || !$directory || !str_starts_with((string) $origin, 'htt
 }
 
 $action = $args[0] ?? '';
+if ($action === 'request-cache') {
+    require __DIR__ . '/request-cache.php';
+    return;
+}
 if ($action === 'discovery-cache') {
     $request = Symfony\Component\HttpFoundation\Request::create($origin . '/example');
     $settings = app(Concrete\Package\EditorialMarkdown\Src\ArticleSource::class)->settings();

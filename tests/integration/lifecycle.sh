@@ -12,6 +12,7 @@ if [[ -d /dashboard-bundle ]]; then source "$suite/dashboard.sh"; fi
 cp -R "$bundle/editorial_markdown" packages/
 concrete c5:package:install editorial_markdown
 fixture clean-install
+fixture request-cache
 echo "PASS: clean install and llms.txt collision handling."
 concrete c5:package:uninstall editorial_markdown
 fixture uninstalled
