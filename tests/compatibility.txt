@@ -1,5 +1,5 @@
-Inputs 874d3e085902b5ede574b14434f2657cab407b4acd105969cced75f14f97ceeb
-Tested 2026-12-23
+Inputs 46d9b254bde350a4799d1ae686fab6d6ef9ef3f5f7f07bf48232508ea2bc56a4
+Tested 2026-12-24
 Core 9.5.5 e2fa77174ad2af211878add813f054d5097faf36 reports 9.5.5
 Editorial output regressions passed.
 Core 9.5.6 68e0ace9665a94d3b321fcbdc7db6cb4f3943570 reports 9.5.5
@@ -28,6 +28,7 @@ PASS: an independently warmed snapshot returns filtered 200 in the original requ
 PASS: bundled guest verifier excludes the revoked page.
 PASS: in-flight direct Markdown withheld on guest revocation.
 PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild.
+PASS: direct responses reflect changes to existing page attributes.
 PASS: unrelated table protected during migration and removal.
 PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays disabled.
 PASS: Concrete 9.5.5 (e2fa77174ad2af211878add813f054d5097faf36)
@@ -51,6 +52,7 @@ PASS: an independently warmed snapshot returns filtered 200 in the original requ
 PASS: bundled guest verifier excludes the revoked page.
 PASS: in-flight direct Markdown withheld on guest revocation.
 PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild.
+PASS: direct responses reflect changes to existing page attributes.
 PASS: unrelated table protected during migration and removal.
 PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays disabled.
 PASS: Concrete 9.5.6 (68e0ace9665a94d3b321fcbdc7db6cb4f3943570)
@@ -74,6 +76,7 @@ PASS: an independently warmed snapshot returns filtered 200 in the original requ
 PASS: bundled guest verifier excludes the revoked page.
 PASS: in-flight direct Markdown withheld on guest revocation.
 PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild.
+PASS: direct responses reflect changes to existing page attributes.
 PASS: unrelated table protected during migration and removal.
 PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays disabled.
 PASS: Concrete 9.5.7 (87f77e15d6a69c689da3f5e4c5af549ae3db2e4c)
@@ -97,6 +100,7 @@ PASS: an independently warmed snapshot returns filtered 200 in the original requ
 PASS: bundled guest verifier excludes the revoked page.
 PASS: in-flight direct Markdown withheld on guest revocation.
 PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild.
+PASS: direct responses reflect changes to existing page attributes.
 PASS: unrelated table protected during migration and removal.
 PASS: upgrade preserves settings, uninstall cleans them, and reinstall stays disabled.
 PASS: Concrete 9.5.8 (a7025bf9464c79018febbc6395f3bacf88873d81)

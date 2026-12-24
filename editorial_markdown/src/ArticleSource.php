@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Concrete\Package\EditorialMarkdown\Src;
 
 use Concrete\Core\Area\Area;
+use Concrete\Core\Attribute\Category\PageCategory;
 use Concrete\Core\Block\Block;
 use Concrete\Core\Block\View\BlockViewTemplate;
 use Concrete\Core\Database\Connection\Connection;
@@ -33,6 +34,37 @@ final class ArticleSource
     private ?array $checkedIndex = null;
 
     private array $catalogPaths = [];
+
+    private array $definitions = [];
+
+    // Only paths and attribute definitions are shared within one verification pass.
+    public function forDiscovery(array $ids): self
+    {
+        $reader = $this->forScan($ids);
+        $reader->scanning = false;
+        $reader->definitions = [];
+        $handles = [self::SELECTION_ATTRIBUTE, 'exclude_search_index', 'exclude_sitemapxml'];
+        $repository = app(PageCategory::class)->getAttributeKeyRepository();
+        foreach ($repository->findBy(['akHandle' => $handles]) as $key) {
+            $reader->definitions[$key->getAttributeKeyHandle()] = $key;
+        }
+        ksort($reader->definitions);
+
+        return $reader;
+    }
+
+    public function changedDiscoveryPages(self $current): array
+    {
+        if ($this->definitions !== $current->definitions) {
+            throw new \RuntimeException('Discovery attribute definitions changed.');
+        }
+
+        // A path may disappear, move to another page or acquire a conflicting .md path.
+        return array_merge(
+            array_values(array_diff_assoc($this->catalogPaths, $current->catalogPaths)),
+            array_values(array_diff_assoc($current->catalogPaths, $this->catalogPaths)),
+        );
+    }
 
     // One bounded window. Never publish from this reader.
     public function forScan(array $ids = []): self
@@ -128,7 +160,7 @@ final class ArticleSource
 
     private function isSelected(Page $page, array $settings): bool
     {
-        $mode = (string) $page->getAttribute(self::SELECTION_ATTRIBUTE);
+        $mode = (string) $page->getAttribute($this->definitions[self::SELECTION_ATTRIBUTE] ?? self::SELECTION_ATTRIBUTE);
         $mode = self::LEGACY_OPTIONS[$mode] ?? $mode;
         if ($mode === self::EXCLUDE) {
             return false;
@@ -140,7 +172,7 @@ final class ArticleSource
     }
 
     /** @return array|null Null means this article is no longer eligible. */
-    public function read(?array $settings = null, bool $discovery = false): ?array
+    public function read(?array $settings = null, bool $discovery = false, ?SelectionCheck $selection = null): ?array
     {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
@@ -166,7 +198,7 @@ final class ArticleSource
             || (!$sitemap && ($page->isGeneratedCollection() || $page->getCollectionTypeHandle() !== $settings['page_type']))) {
             return null;
         }
-        if ($discovery && $page->getAttribute('exclude_search_index')) {
+        if ($discovery && $page->getAttribute($this->definitions['exclude_search_index'] ?? 'exclude_search_index')) {
             return null;
         }
         $rights = new Checker($page);
@@ -178,6 +210,7 @@ final class ArticleSource
         if (($page->getCollectionPath() ?: '/') !== $path) {
             return null;
         }
+        $selection?->record($page, $this->definitions);
         $site = $page->getSite();
         $base = rtrim((string) $site->getSiteCanonicalURL(), '/');
         if (!preg_match('~^https?://[^/]+$~D', $base)) {

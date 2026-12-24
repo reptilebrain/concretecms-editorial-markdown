@@ -12,6 +12,7 @@ if [[ -d /dashboard-bundle ]]; then source "$suite/dashboard.sh"; fi
 cp -R "$bundle/editorial_markdown" packages/
 concrete c5:package:install editorial_markdown
 fixture clean-install
+fixture request-cache
 echo "PASS: clean install and llms.txt collision handling."
 concrete c5:package:uninstall editorial_markdown
 fixture uninstalled
@@ -195,6 +196,28 @@ for listing in llms.txt markdown/pages; do
 done
 test "$(cat "$test_dir/exports/active")" = "$generation"
 echo "PASS: public worker delivery, guest revocation, stale discovery and republish without full rebuild."
+
+# Replace existing attribute values without creating a new page version.
+fixture choices-reset
+for listing in llms-index.txt markdown/pages; do
+  for change in choices-exclude choices-unlist; do
+    fetch -f "$origin/$listing" > "$test_dir/choices-before"
+    grep -Fq 'Revocable' "$test_dir/choices-before"
+    start_race choices "$listing"
+    fixture "$change"
+    finish_race choices 200
+    grep -Fq 'always-public.md' "$test_dir/choices.body"
+    if grep -Eiq 'revocable' "$test_dir/choices.body"; then exit 1; fi
+    fixture choices-reset
+  done
+done
+start_race choices revocable.md
+fixture choices-exclude
+finish_race choices 404
+test ! -s "$test_dir/choices.body"
+fixture choices-reset
+fetch -f "$origin/revocable.md" | grep -F 'Revocable content.'
+echo "PASS: direct responses reflect changes to existing page attributes."
 
 concrete c5:package:uninstall editorial_markdown
 fixture uninstalled
