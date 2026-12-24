@@ -37,10 +37,10 @@ class ExportReader
         }
     }
 
-    public function forScan(array $ids = [], bool $reuseBlockControllers = true): static
+    public function forScan(array $ids = []): static
     {
         $scan = clone $this;
-        $scan->source = $this->source->forScan($ids, $reuseBlockControllers);
+        $scan->source = $this->source->forScan($ids);
         return $scan;
     }
 

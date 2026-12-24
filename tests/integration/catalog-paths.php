@@ -20,7 +20,7 @@ if (count($paths) !== 2) {
 [$first, $second] = array_keys($paths);
 $ids = [$first];
 $source = app(ArticleSource::class);
-$window = $source->forScan($ids, reuseBlockControllers: false);
+$window = $source->forScan($ids);
 $window->assertScanPathsCurrent($ids);
 foreach ([$first => '/renamed-fixture', $second => $paths[$first] . '.md'] as $id => $path) {
     $db->beginTransaction();

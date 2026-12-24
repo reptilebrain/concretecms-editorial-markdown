@@ -81,7 +81,7 @@ final class CatalogScan
             // Reuse paths only within this request, never permission decisions from the first pass.
             $records = $store->window(array_column($rows, "cID"));
             $reader = ($grouped || $guestWindow)
-                ? $store->forScan(array_keys($records), reuseBlockControllers: $grouped)
+                ? $store->forScan(array_keys($records))
                 : $store;
             foreach ($rows as $row) {
                 if ($front && count($items) === $params['limit']) {
