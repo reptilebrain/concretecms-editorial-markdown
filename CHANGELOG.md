@@ -4,6 +4,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-24
+
+### Changed
+
+- Batch path lookups and reuse attribute and permission definitions within each verification pass for on-demand lists. Guest permissions are still checked for each page.
+- Preload the standard guest group hierarchy only for on-demand lists. Leave existing request cache entries untouched.
+
+### Fixed
+
+- Recheck page selections before returning on-demand documents and lists so a changed attribute value can take effect even when the page version stays the same.
+
 ## 0.5.1 - 2026-12-23
 
 ### Security

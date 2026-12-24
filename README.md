@@ -9,7 +9,7 @@
 
 Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor can read `/blog/example` in HTML or request `/blog/example.md` on a site with Pretty URLs. Conversion runs locally without an AI service or API key. Concrete controls publication and guest access.
 
-**Version 0.5.1** keeps the text index and JSON list in sync with incremental page updates. One scheduled worker updates all three formats. To build the Dashboard ZIP from source, see the [build instructions](docs/development.md#build-a-release). For an existing installation, start with [upgrading safely](docs/installation.md#upgrade-pause-and-remove).
+**Version 0.5.2** reduces repeated database lookups in the on-demand text index and JSON list. It also rechecks page selections before returning on-demand documents and listings. To build the Dashboard ZIP from source, see the [build instructions](docs/development.md#build-a-release). For an existing installation, start with [upgrading safely](docs/installation.md#upgrade-pause-and-remove).
 
 ## Choose what to publish
 
@@ -38,7 +38,7 @@ Inside a Content block, embedded frames become a notice with any available title
 
 Use Concrete CMS 9.5.5 or later and PHP 8.2–8.x with DOM, XML and mbstring. The default site needs a canonical URL at the domain root. The [compatibility matrix](docs/release-readiness.md#required-version-matrix) covers Concrete 9.5.5–9.5.8. PHP Sodium is required for the on-demand lists.
 
-1. Verify **`editorial_markdown-0.5.1-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
+1. Verify **`editorial_markdown-0.5.2-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
 2. Use your hosting file manager to extract the ZIP into Concrete’s `packages/` folder. Check for `packages/editorial_markdown/controller.php`.
 3. As superuser, open **Dashboard → Extend Concrete → Add Functionality** and install **Editorial Markdown**. Publishing starts off.
 4. Under **System & Settings → Automation → Editorial Markdown**, select the formats you want. Leave **Update method** on **When requested**, turn on **Publish the selected formats** and save.
