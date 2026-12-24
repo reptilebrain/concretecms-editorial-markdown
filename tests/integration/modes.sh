@@ -95,6 +95,7 @@ for backend in cli fpm; do
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
     curl -fsS "$origin/markdown/pages" | grep -q 'Second'
+    if [[ $backend == fpm ]]; then concrete c5:exec "$suite/catalog-paths.php"; fi
     fixture dashboard-exclude
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404
     fixture dashboard-restore

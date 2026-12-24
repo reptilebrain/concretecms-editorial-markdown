@@ -37,11 +37,16 @@ class ExportReader
         }
     }
 
-    public function forScan(array $ids = []): static
+    public function forScan(array $ids = [], bool $reuseBlockControllers = true): static
     {
         $scan = clone $this;
-        $scan->source = $this->source->forScan($ids);
+        $scan->source = $this->source->forScan($ids, $reuseBlockControllers);
         return $scan;
+    }
+
+    public function assertScanPathsCurrent(array $ids): void
+    {
+        $this->source->assertScanPathsCurrent($ids);
     }
 
     // Concrete can return a null collection path for a valid site root.

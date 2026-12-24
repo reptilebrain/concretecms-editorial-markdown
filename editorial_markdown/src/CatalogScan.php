@@ -64,6 +64,8 @@ final class CatalogScan
         }
         $store = app(ExportReader::class);
         $budget = $selected === null ? ($front ? 26 : 250) : count($selected);
+        // The FPM guest must build its own path map. Keep oversized selections on the ordinary reader.
+        $guestWindow = !$grouped && PHP_SAPI === 'fpm-fcgi' && $budget <= 50;
         $items = [];
         $fetched = 0;
         $more = false;
@@ -76,9 +78,11 @@ final class CatalogScan
             if ($front && $more) {
                 array_pop($rows);
             }
-            // Limit reuse to one candidate window. Final guest verification uses the ordinary reader.
+            // Reuse paths only within this request, never permission decisions from the first pass.
             $records = $store->window(array_column($rows, "cID"));
-            $reader = $grouped ? $store->forScan(array_keys($records)) : $store;
+            $reader = ($grouped || $guestWindow)
+                ? $store->forScan(array_keys($records), reuseBlockControllers: $grouped)
+                : $store;
             foreach ($rows as $row) {
                 if ($front && count($items) === $params['limit']) {
                     $more = true;
@@ -137,6 +141,10 @@ final class CatalogScan
                 break;
             }
         }
+        if ($guestWindow && $items) {
+            $reader->assertScanPathsCurrent(array_keys($records));
+        }
+
         return [$items, $after, $more];
     }
 }

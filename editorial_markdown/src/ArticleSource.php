@@ -31,6 +31,7 @@ final class ArticleSource
     public const LEGACY_OPTIONS = ['Automatisk' => 'Automatic', 'Inkludera' => self::INCLUDE, 'Exkludera' => self::EXCLUDE];
 
     private bool $scanning = false;
+    private bool $reuseBlockControllers = false;
     private ?array $checkedIndex = null;
 
     private array $catalogPaths = [];
@@ -40,7 +41,7 @@ final class ArticleSource
     // Only paths and attribute definitions are shared within one verification pass.
     public function forDiscovery(array $ids): self
     {
-        $reader = $this->forScan($ids);
+        $reader = $this->forScan($ids, reuseBlockControllers: false);
         $reader->scanning = false;
         $reader->definitions = [];
         $handles = [self::SELECTION_ATTRIBUTE, 'exclude_search_index', 'exclude_sitemapxml'];
@@ -67,10 +68,11 @@ final class ArticleSource
     }
 
     // One bounded window. Never publish from this reader.
-    public function forScan(array $ids = []): self
+    public function forScan(array $ids = [], bool $reuseBlockControllers = true): self
     {
         $reader = clone $this;
         $reader->scanning = true;
+        $reader->reuseBlockControllers = $reuseBlockControllers;
         $reader->checkedIndex = null;
         $reader->catalogPaths = [];
         if ($ids) {
@@ -89,6 +91,21 @@ final class ArticleSource
             );
         }
         return $reader;
+    }
+
+    // A rename or a new CMS-owned route during verification invalidates the window.
+    public function assertScanPathsCurrent(array $ids): void
+    {
+        if (!$this->scanning || $this->changedDiscoveryPages($this->forScan($ids))) {
+            throw new \RuntimeException('Catalog paths changed during verification.');
+        }
+        if ($this->checkedIndex !== null) {
+            [$path, $origin] = $this->checkedIndex;
+            if (app(Connection::class)->fetchOne('SELECT 1 FROM PagePaths WHERE cPath = ? LIMIT 1', [$path])) {
+                throw new ExportCollision('Index path changed during verification.');
+            }
+            $this->checkCollision($path, $origin);
+        }
     }
 
     public function settings(): array
@@ -435,7 +452,7 @@ final class ArticleSource
     {
         // Block::getByID already constructed these core controllers for this exact placement.
         $instance = $block->instance ?? null;
-        if ($this->scanning && is_object($instance) && $instance::class === match ($type) {
+        if ($this->reuseBlockControllers && is_object($instance) && $instance::class === match ($type) {
             'content' => \Concrete\Block\Content\Controller::class,
             'image' => \Concrete\Block\Image\Controller::class,
             default => null,
