@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Concrete\Package\EditorialMarkdown\Src;
 
 use Concrete\Block\Content\Controller as ContentController;
+use Concrete\Block\Html\Controller as HtmlController;
 use Concrete\Core\Area\Area;
 use Concrete\Core\Block\Block;
 use Concrete\Core\Block\BlockType\BlockType;
@@ -55,7 +56,7 @@ final class CatalogPlacements
              FROM CollectionVersionBlocks v
              LEFT JOIN Blocks b ON b.bID = v.bID
              LEFT JOIN BlockTypes t ON t.btID = b.btID
-             LEFT JOIN btContentLocal c ON c.bID = v.bID AND t.btHandle = 'content'
+             LEFT JOIN btContentLocal c ON c.bID = v.bID AND t.btHandle IN ('content', 'html')
              WHERE v.cID IN (?) AND (v.cbIncludeAll = 1 OR (v.cID, v.cvID) IN (" . implode(', ', $pairs) . "))
              ORDER BY v.cID, v.cbDisplayOrder LIMIT 801",
             [array_keys($records), ...$params],
@@ -113,6 +114,9 @@ final class CatalogPlacements
             if ($current && $current->getCollectionID() != $id) {
                 $block->setBlockActionCollectionID($id);
             }
+            if ($row['btHandle'] === 'html' && !$row['pkgID'] && is_string($row['body'])) {
+                $this->bodies[$block] = $row['body'];
+            }
             $blocks[] = $block;
         }
         $this->used[$id] = $this->records[$id];
@@ -142,6 +146,22 @@ final class CatalogPlacements
     public function content(Block $block): ?string
     {
         return $this->bodies[$block] ?? null;
+    }
+
+    // Match the native controller against this window's placement and live body.
+    // The final placement check also detects edits made after the controller was loaded.
+    public function htmlController(Block $block): ?HtmlController
+    {
+        $instance = $block->instance ?? null;
+        if (!isset($this->bodies[$block]) || !is_object($instance) || $instance::class !== HtmlController::class
+            || $instance->getBlockObject() !== $block || app()->bound(HtmlController::class)
+            || app('director')->getEventDispatcher()->hasListeners('on_block_load')) {
+            return null;
+        }
+        if ($instance->content !== $this->bodies[$block]) {
+            throw new RuntimeException('Catalog HTML changed during verification.');
+        }
+        return $instance;
     }
 
     public function assertCurrent(): void

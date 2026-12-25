@@ -282,6 +282,7 @@ if ($action === 'catalog-seed') {
     foreach (['First', 'Second', 'Third'] as $label) {
         $multi->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => "<p>$label placement.</p>"]);
     }
+    $multi->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static HTML placement.</p>']);
     $multi->getVersionObject()->approve();
     return 0;
 }

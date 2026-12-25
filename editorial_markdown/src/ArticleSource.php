@@ -320,7 +320,11 @@ final class ArticleSource
             return null;
         }
         if ($type === 'html') {
-            return StaticHtmlConverter::fromHtml((string) $block->getController()->content);
+            $controller = $this->scanning ? $this->placements?->htmlController($block) : null;
+            if ($controller !== null) {
+                $controller->setAreaObject($block->getBlockAreaObject());
+            }
+            return StaticHtmlConverter::fromHtml((string) ($controller ?? $block->getController())->content);
         }
         if ($type === 'page_list' && $block->getController()->orderBy === 'random') {
             return null;

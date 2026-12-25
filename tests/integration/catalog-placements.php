@@ -60,8 +60,8 @@ $area = Area::get($page, 'Main');
 $window = new CatalogPlacements($rows);
 $blocks = $window->blocks($page, $area);
 $native = $area->getAreaBlocksArray($page);
-if (count($blocks ?? []) !== 3 || count($native) !== 3) {
-    throw new RuntimeException('Expected three grouped placements.');
+if (count($blocks ?? []) !== 4 || count($native) !== 4) {
+    throw new RuntimeException('Expected four grouped placements.');
 }
 $count = 0;
 foreach ($blocks as $i => $block) {
@@ -104,6 +104,51 @@ foreach ([['cbOverrideAreaPermissions' => 1], ['cbIncludeAll' => 1], ['isOrigina
         $db->rollBack();
     }
     $window->assertCurrent();
+}
+
+$html = $blocks[3];
+$other = new CatalogPlacements($rows);
+if ($html->getBlockTypeHandle() !== 'html' || !$html->instance
+    || $window->htmlController($html) !== $html->instance || $other->htmlController($html) !== null) {
+    throw new RuntimeException('Unexpected HTML controller scope.');
+}
+$body = $html->instance->content;
+try {
+    $html->instance->content = '<p>Changed in memory.</p>';
+    $window->htmlController($html);
+    throw new RuntimeException('Accepted a modified HTML controller.');
+} catch (RuntimeException $error) {
+    if ($error->getMessage() !== 'Catalog HTML changed during verification.') {
+        throw $error;
+    }
+} finally {
+    $html->instance->content = $body;
+}
+$read = static fn(): array => GuestVerifier::recheck(['limit' => 25], 0, [$id]);
+$initial = $read();
+if (array_keys($initial) !== [$id]) {
+    throw new RuntimeException('Missing HTML fixture in guest verification.');
+}
+$key = ['bID' => $html->getBlockID()];
+try {
+    $db->update('btContentLocal', ['content' => '<p>Changed HTML fixture.</p>'], $key);
+    if ($read() !== []) {
+        throw new RuntimeException('Guest verifier reused a stale HTML controller.');
+    }
+    try {
+        $window->assertCurrent();
+        throw new RuntimeException('Accepted a mid-window HTML edit.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Catalog block placements changed during verification.') {
+            throw $error;
+        }
+    }
+} finally {
+    $db->update('btContentLocal', ['content' => $body], $key);
+}
+$window->assertCurrent();
+if ($read() !== $initial) {
+    throw new RuntimeException('HTML fixture failed to recover.');
 }
 
 touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-placements.ok');
