@@ -22,7 +22,7 @@ Check the package icon on fresh installation and upgrade from 0.4.1. Compare two
 
 ## Required version matrix
 
-Run the [compatibility matrix](development.md#required-compatibility-matrix) on clean installations of Concrete CMS 9.5.5, 9.5.6, 9.5.7 and 9.5.8. The pinned 9.5.6 distribution reports 9.5.5 internally. Compare its Composer revision with the expected version before accepting the result.
+The [development test scope](development.md#choosing-which-concrete-versions-to-test) covers day-to-day work. Before creating a release draft, run the [compatibility matrix](development.md#required-compatibility-matrix) on clean installations of Concrete CMS 9.5.5, 9.5.6, 9.5.7 and 9.5.8. The pinned 9.5.6 distribution reports 9.5.5 internally. Compare its Composer revision with the expected version before accepting the result.
 
 Run `bash scripts/release-matrix.sh --check` from a source checkout. The receipt in `tests/compatibility.txt` must match the committed inputs. Check the following before publishing.
 
