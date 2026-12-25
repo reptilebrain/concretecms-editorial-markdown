@@ -399,7 +399,9 @@ final class ArticleSource
         if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
             return false;
         }
-        $blocks = $depth === 0 ? $this->placements?->blocks($page, $area) : null;
+        $blocks = $depth === 0
+            ? $this->placements?->blocks($page, $area, $settings['block_converters'] ?? [])
+            : null;
         foreach ($blocks ?? $area->getAreaBlocksArray($page) as $block) {
             $block->setBlockAreaObject($area);
             if (!(new Checker($block))->canViewBlock()) {

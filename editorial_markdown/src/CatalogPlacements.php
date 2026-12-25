@@ -31,6 +31,13 @@ final class CatalogPlacements
         'testimonial' => \Concrete\Block\Testimonial\Controller::class,
     ];
 
+    private const PLACEMENT_CONTROLLERS = self::STOCK + [
+        'content' => ContentController::class,
+        'html' => HtmlController::class,
+        'horizontal_rule' => \Concrete\Block\HorizontalRule\Controller::class,
+        'image' => \Concrete\Block\Image\Controller::class,
+    ];
+
     private const FIELDS = [
         'youtube' => ['title', 'videoURL'],
         'testimonial' => ['name', 'position', 'company', 'companyURL', 'paragraph', 'fID', 'awardImageID'],
@@ -86,7 +93,7 @@ final class CatalogPlacements
         return $pages;
     }
 
-    public function blocks(Page $page, Area $area): ?array
+    public function blocks(Page $page, Area $area, array $converters = []): ?array
     {
         $id = (int) $page->getCollectionID();
         $rows = $this->rows[$id] ?? [];
@@ -109,7 +116,9 @@ final class CatalogPlacements
         $blocks = [];
         $current = Page::getCurrentPage();
         foreach ($rows as $row) {
-            $block = $multiple ? $this->contentBlock($row, $page, $area) : null;
+            $block = $multiple && !array_key_exists($row['btHandle'], $converters)
+                ? $this->placedBlock($row, $page, $area)
+                : null;
             $block ??= Block::getByID((int) $row['bID'], $page, $area);
             if (!$block || $block->getBlockCollectionObject() !== $page
                 || $block->getBlockTypeHandle() !== $row['btHandle']) {
@@ -140,13 +149,15 @@ final class CatalogPlacements
         return $blocks;
     }
 
-    private function contentBlock(array $row, Page $page, Area $area): ?Block
+    private function placedBlock(array $row, Page $page, Area $area): ?Block
     {
-        // Only the stock Content reader consumes raw HTML. Never bypass extensions or load events.
-        if ($row['btHandle'] !== 'content' || !is_string($row['body']) || $row['pkgID']
-            || app()->bound(ContentController::class)
+        // Reuse only the placement metadata. Leave cached records and custom loaders to Core.
+        $class = self::PLACEMENT_CONTROLLERS[$row['btHandle']] ?? null;
+        $content = $class === ContentController::class;
+        if (!$class || $row['pkgID'] || $row['bFilename'] || app()->bound($class)
+            || ($content ? !is_string($row['body']) : app('config')->get('concrete.cache.blocks'))
             || app('director')->getEventDispatcher()->hasListeners('on_block_load')
-            || ltrim((string) BlockType::getByID($row['btID'])?->getBlockTypeClass(), '\\') !== ContentController::class) {
+            || ltrim((string) BlockType::getByID($row['btID'])?->getBlockTypeClass(), '\\') !== $class) {
             return null;
         }
         $body = $row['body'];
@@ -155,7 +166,15 @@ final class CatalogPlacements
         $block->setPropertiesFromArray($row);
         $block->setBlockCollectionObject($page);
         $block->setBlockAreaObject($area);
-        $this->bodies[$block] = $body;
+        if ($content) {
+            $this->bodies[$block] = $body;
+        } else {
+            // Same controller construction as Block::getByID, without populating the request cache.
+            $block->instance = app($class, ['obj' => $block]);
+            if ($block->instance::class !== $class || $block->instance->getBlockObject() !== $block) {
+                throw new RuntimeException('Unexpected catalog block controller.');
+            }
+        }
         return $block;
     }
 

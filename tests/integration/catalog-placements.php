@@ -69,6 +69,17 @@ foreach ($blocks as $i => $block) {
         || $block->getPermissionObjectIdentifier() !== $native[$i]->getPermissionObjectIdentifier()) {
         throw new RuntimeException('Placement order or permission identity changed.');
     }
+    if ($block->getBlockTypeHandle() !== $native[$i]->getBlockTypeHandle()
+        || $block->getBlockDisplayOrder() !== $native[$i]->getBlockDisplayOrder()
+        || $block->getBlockFilename() !== $native[$i]->getBlockFilename()
+        || $block->overrideAreaPermissions() !== $native[$i]->overrideAreaPermissions()
+        || $block->getBlockCollectionObject() !== $page || $block->getBlockAreaObject() !== $area) {
+        throw new RuntimeException('Unexpected grouped block metadata.');
+    }
+    if ($block->getBlockTypeHandle() !== 'content' && ($block === $native[$i]
+        || $block->instance::class !== $native[$i]->instance::class || $block->instance->getBlockObject() !== $block)) {
+        throw new RuntimeException('Stock controller was not bound to a separate grouped placement.');
+    }
     if ($block->getBlockTypeHandle() === 'content') {
         if ($window->content($block) !== $native[$i]->getController()->content) {
             throw new RuntimeException('Grouped Content differs from native.');
@@ -104,6 +115,27 @@ foreach ([['cbOverrideAreaPermissions' => 1], ['cbIncludeAll' => 1], ['isOrigina
         $db->rollBack();
     }
     $window->assertCurrent();
+}
+
+$db->beginTransaction();
+try {
+    $db->update('Blocks', ['bFilename' => 'changed_template.php'], ['bID' => $blocks[3]->getBlockID()]);
+    try {
+        $window->assertCurrent();
+        throw new RuntimeException('Missed template change.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Catalog block placements changed during verification.') {
+            throw $error;
+        }
+    }
+} finally {
+    $db->rollBack();
+}
+$window->assertCurrent();
+$custom = new CatalogPlacements($rows);
+$customBlocks = $custom->blocks($page, $area, ['content' => null]);
+if (!$customBlocks || !$customBlocks[0]->instance || $custom->content($customBlocks[0]) !== null) {
+    throw new RuntimeException('Configured converter did not use Core placement.');
 }
 
 $html = $blocks[3];
