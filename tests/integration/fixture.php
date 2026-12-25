@@ -278,9 +278,15 @@ if ($action === 'catalog-seed') {
     $page = $home->add(Type::getByHandle('page'), ['cName' => 'Catalog fixture', 'cHandle' => 'catalog-fixture'], Template::getByHandle('full'));
     $page->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Catalog probe sample.</p>']);
     $page->getVersionObject()->approve();
+    $multi = $home->add(Type::getByHandle('page'), ['cName' => 'Multiple placements', 'cHandle' => 'catalog-multiple'], Template::getByHandle('full'));
+    foreach (['First', 'Second', 'Third'] as $label) {
+        $multi->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => "<p>$label placement.</p>"]);
+    }
+    $multi->getVersionObject()->approve();
     return 0;
 }
 if ($action === 'catalog-clean') {
+    Page::getByPath('/catalog-multiple')->delete();
     Page::getByPath('/catalog-fixture')->delete();
     return 0;
 }

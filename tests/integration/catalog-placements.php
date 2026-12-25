@@ -52,5 +52,59 @@ foreach ([['cbOverrideAreaPermissions' => 1], ['cbIncludeAll' => 1], ['isOrigina
     $window->assertCurrent();
 }
 
+$page = Page::getByPath('/catalog-multiple', 'ACTIVE');
+$id = (int) $page->getCollectionID();
+$version = (int) $page->getVersionID();
+$rows = [$id => ['page' => $id, 'versionID' => $version]];
+$area = Area::get($page, 'Main');
+$window = new CatalogPlacements($rows);
+$blocks = $window->blocks($page, $area);
+$native = $area->getAreaBlocksArray($page);
+if (count($blocks ?? []) !== 3 || count($native) !== 3) {
+    throw new RuntimeException('Expected three grouped placements.');
+}
+$count = 0;
+foreach ($blocks as $i => $block) {
+    if ($block->getBlockID() != $native[$i]->getBlockID()
+        || $block->getPermissionObjectIdentifier() !== $native[$i]->getPermissionObjectIdentifier()) {
+        throw new RuntimeException('Placement order or permission identity changed.');
+    }
+    if ($block->getBlockTypeHandle() === 'content') {
+        if ($window->content($block) !== $native[$i]->getController()->content) {
+            throw new RuntimeException('Grouped Content differs from native.');
+        }
+        ++$count;
+    }
+}
+if ($count !== 3) {
+    throw new RuntimeException('Expected three grouped bodies.');
+}
+$key = ['cID' => $id, 'cvID' => $version, 'bID' => $blocks[1]->getBlockID(), 'arHandle' => 'Main'];
+foreach ([['cbOverrideAreaPermissions' => 1], ['cbIncludeAll' => 1], ['isOriginal' => 0],
+    ['cbDisplayOrder' => $blocks[0]->getBlockDisplayOrder()], []] as $change) {
+    $db->beginTransaction();
+    try {
+        if ($change) {
+            $db->update('CollectionVersionBlocks', $change, $key);
+            if ((new CatalogPlacements($rows))->blocks($page, $area) !== null) {
+                throw new RuntimeException('Unsafe grouped placement.');
+            }
+        } else {
+            $db->update('btContentLocal', ['content' => '<p>Updated</p>'], ['bID' => $key['bID']]);
+        }
+        try {
+            $window->assertCurrent();
+            throw new RuntimeException('Missed concurrent edit.');
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() !== 'Catalog block placements changed during verification.') {
+                throw $error;
+            }
+        }
+    } finally {
+        $db->rollBack();
+    }
+    $window->assertCurrent();
+}
+
 touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-placements.ok');
 return 0;
