@@ -132,6 +132,33 @@ namespace Concrete\Core\Block\View {
 }
 
 namespace Concrete\Core\Page {
+    final class PageList
+    {
+        public int $limit = 0;
+        public array $checked = [];
+
+        public function getQueryObject(): self
+        {
+            return $this;
+        }
+
+        public function setMaxResults(int $limit): void
+        {
+            $this->limit = $limit;
+        }
+
+        public function executeGetResults(): array
+        {
+            return array_slice([7, 3, 5, 2, 1], 0, $this->limit);
+        }
+
+        public function getResult(int $id): ?object
+        {
+            $this->checked[] = $id;
+            return $id === 3 ? null : (object) ['id' => $id];
+        }
+    }
+
     final class Page
     {
         public function __construct(private string $attribute = '', private int $owner = 7) {}
@@ -169,6 +196,7 @@ namespace {
     use Concrete\Core\Block\Block;
     use Concrete\Core\Database\Connection\Connection;
     use Concrete\Core\Page\Page;
+    use Concrete\Core\Page\PageList;
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
@@ -176,6 +204,7 @@ namespace {
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
+    use Concrete\Package\EditorialMarkdown\Src\PageListConverter;
     use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
 
     if ($argc > 2) {
@@ -189,6 +218,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
@@ -408,6 +438,15 @@ namespace {
     } finally {
         Checker::$allowed = true;
     }
+
+    $firstPage = new ReflectionMethod(PageListConverter::class, 'firstPage');
+    $list = new PageList();
+    $matches = $firstPage->invoke(new PageListConverter(), $list, 3);
+    assertEditorialOutput($list->limit === 1000, 'Keep the permissioned pagination candidate limit.');
+    assertEditorialOutput(array_column($matches, 'id') === [7, 5, 2], 'Skip denied pages and preserve Core order.');
+    assertEditorialOutput($list->checked === [7, 3, 5, 2], 'Stop after the last visible match.');
+    $matches = $firstPage->invoke(new PageListConverter(), new PageList(), 10);
+    assertEditorialOutput(array_column($matches, 'id') === [7, 5, 2, 1], 'Keep partial pages at the end of the list.');
 
     $pageList = new Block($core . '/blocks/page_list/view.php', 'page_list', (object) ['orderBy' => 'random']);
     assertEditorialOutput($lookup->invoke($source, $pageList, 'page_list', []) === null, 'Random lists require a custom converter.');
