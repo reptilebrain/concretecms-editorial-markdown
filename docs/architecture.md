@@ -25,7 +25,7 @@ Dashboard enables the worker configuration and document reader together. Operato
 
 In incremental mode the default JSON route uses CatalogScan without requiring an operator prefix. It reads up to 25 candidates plus one lookahead row. It checks ready exports against the live guest source, then sends the selected IDs to a single independent CLI or PHP-FPM verifier per nonempty batch. Only matching results survive. The lookahead remains available to the next cursor. Changes to publishing settings abort the response.
 
-Incremental delivery builds the complete text response on request from the same verified page records as the JSON list. It scans candidates in batches even when JSON is disabled. A failed verification service returns 503 without a partial list or fallback to an older full export. Separate requests can observe different queue states during an update.
+Incremental delivery builds the complete text response on request from the same verified page records as the JSON list. It scans candidates in batches even when JSON is disabled. The text index consumes the lookahead row in each batch, so it verifies up to 50 entries with PHP-FPM or 26 with CLI. Each batch still requires a separate guest request. A failed verification service returns 503 without a partial list or fallback to an older full export. Separate requests can observe different queue states during an update.
 
 ## Optional alternate links
 

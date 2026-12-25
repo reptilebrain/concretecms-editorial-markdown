@@ -230,9 +230,11 @@ final class ExportStore
         $pages = [];
         $after = 0;
         try {
+            // Reserve one slot for the lookahead within the 50-ID FPM path window.
+            $limit = GuestVerifier::backend() === 'fpm' ? 49 : 25;
             do {
                 // Consume the lookahead row too. The cursor advances even across withheld pages.
-                [$items, $after, $more] = CatalogScan::verified(['limit' => 25], $after);
+                [$items, $after, $more] = CatalogScan::verified(['limit' => $limit], $after);
                 foreach ($items as $item) {
                     $pages[parse_url($item['markdown'], PHP_URL_PATH)] = $item;
                 }
