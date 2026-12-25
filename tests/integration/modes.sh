@@ -100,6 +100,7 @@ for backend in cli fpm; do
         concrete c5:exec "$suite/catalog-blocks.php"
         concrete c5:exec "$suite/catalog-versions.php"
         concrete c5:exec "$suite/catalog-attributes.php"
+        concrete c5:exec "$suite/catalog-placements.php"
     fi
     fixture dashboard-exclude
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404

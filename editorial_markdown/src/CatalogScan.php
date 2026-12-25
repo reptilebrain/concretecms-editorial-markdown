@@ -82,8 +82,9 @@ final class CatalogScan
             // Reuse paths only within this request, never permission decisions from the first pass.
             $records = $store->window(array_column($rows, "cID"));
             $attributes = ($grouped || $guestWindow) ? SelectionCheck::forWindow($records) : null;
+            $placements = ($grouped || $guestWindow) ? new CatalogPlacements($records) : null;
             $reader = ($grouped || $guestWindow)
-                ? $store->forScan(array_keys($records), $attributes)
+                ? $store->forScan(array_keys($records), $attributes, $placements)
                 : $store;
             $stop = false;
             foreach ($rows as $row) {
@@ -146,6 +147,7 @@ final class CatalogScan
                     break;
                 }
             }
+            $placements?->assertCurrent();
             if ($attributes?->changedPages()) {
                 throw new RuntimeException('Catalog attributes changed during verification.');
             }

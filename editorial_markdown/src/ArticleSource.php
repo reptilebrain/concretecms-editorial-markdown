@@ -30,6 +30,7 @@ final class ArticleSource
     public const SELECTION_OPTIONS = ['Automatic', self::INCLUDE, self::EXCLUDE];
     public const LEGACY_OPTIONS = ['Automatisk' => 'Automatic', 'Inkludera' => self::INCLUDE, 'Exkludera' => self::EXCLUDE];
 
+    private ?CatalogPlacements $placements = null;
     private ?SelectionCheck $windowAttributes = null;
     private bool $scanning = false;
     private ?array $checkedIndex = null;
@@ -68,11 +69,15 @@ final class ArticleSource
     }
 
     // One bounded window. Never publish from this reader.
-    public function forScan(array $ids = [], ?SelectionCheck $attributes = null): self
-    {
+    public function forScan(
+        array $ids = [],
+        ?SelectionCheck $attributes = null,
+        ?CatalogPlacements $placements = null,
+    ): self {
         $reader = clone $this;
         $reader->scanning = true;
         $reader->windowAttributes = $attributes;
+        $reader->placements = $placements;
         $reader->checkedIndex = null;
         $reader->catalogPaths = [];
         if ($ids) {
@@ -390,7 +395,8 @@ final class ArticleSource
         if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
             return false;
         }
-        foreach ($area->getAreaBlocksArray($page) as $block) {
+        $blocks = $depth === 0 ? $this->placements?->blocks($page, $area) : null;
+        foreach ($blocks ?? $area->getAreaBlocksArray($page) as $block) {
             $block->setBlockAreaObject($area);
             if (!(new Checker($block))->canViewBlock()) {
                 return false;
