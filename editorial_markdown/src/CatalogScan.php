@@ -66,6 +66,7 @@ final class CatalogScan
         $budget = $selected === null ? ($front ? 26 : 250) : count($selected);
         // The FPM guest must build its own path map. Keep oversized selections on the ordinary reader.
         $guestWindow = !$grouped && PHP_SAPI === 'fpm-fcgi' && $budget <= 50;
+        $versions = $guestWindow ? self::eligibleRecentVersions($selected) : [];
         $items = [];
         $fetched = 0;
         $more = false;
@@ -96,13 +97,16 @@ final class CatalogScan
                 if (!isset($records[$id])) {
                     continue;
                 }
-                if ($grouped) {
-                    if ((int) $row['catalogVersion'] !== (int) $records[$id]['versionID']) {
-                        continue;
-                    }
+                // Keep PageList's RECENT permission context for drafts and scheduled versions.
+                $version = (int) $records[$id]['versionID'];
+                if ($grouped && (int) $row['catalogVersion'] !== $version) {
+                    continue;
+                }
+                if ($grouped || (isset($versions[$id]) && (int) $versions[$id] === $version)) {
                     // Load ACTIVE directly so live source verification can reuse Concrete's request cache.
                     $page = Page::getByID($id, 'ACTIVE');
-                    if (!$page || $page->isError() || !$list->checkPermissions($page)) {
+                    if (!$page || $page->isError() || (!$grouped && (int) $page->getVersionID() !== $version)
+                        || !$list->checkPermissions($page)) {
                         continue;
                     }
                 } else {
@@ -143,8 +147,27 @@ final class CatalogScan
         }
         if ($guestWindow && $items) {
             $reader->assertScanPathsCurrent(array_keys($records));
+            if ($versions !== self::eligibleRecentVersions($selected)) {
+                throw new RuntimeException('Catalog versions changed during verification.');
+            }
         }
 
         return [$items, $after, $more];
+    }
+
+    // Match Concrete's RECENT ordering. Only Core decides which version is ACTIVE.
+    private static function eligibleRecentVersions(array $ids): array
+    {
+        $now = app('date')->getOverridableNow();
+        return app(Connection::class)->fetchAllKeyValue(
+            'SELECT v.cID, v.cvID FROM CollectionVersions v
+             INNER JOIN Pages p ON p.cID = v.cID
+             WHERE v.cID IN (?) AND p.cIsActive = 1 AND p.cPointerID = 0
+               AND v.cvID = (SELECT MAX(r.cvID) FROM CollectionVersions r WHERE r.cID = v.cID)
+               AND v.cvIsApproved = 1 AND (v.cvPublishDate IS NULL OR v.cvPublishDate <= ?)
+               AND (v.cvPublishEndDate IS NULL OR v.cvPublishEndDate >= ?) ORDER BY v.cID',
+            [$ids, $now, $now],
+            [Connection::PARAM_INT_ARRAY],
+        );
     }
 }

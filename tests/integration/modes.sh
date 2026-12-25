@@ -98,6 +98,7 @@ for backend in cli fpm; do
     if [[ $backend == fpm ]]; then
         concrete c5:exec "$suite/catalog-paths.php"
         concrete c5:exec "$suite/catalog-blocks.php"
+        concrete c5:exec "$suite/catalog-versions.php"
     fi
     fixture dashboard-exclude
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404
