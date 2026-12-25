@@ -81,13 +81,16 @@ final class CatalogScan
             }
             // Reuse paths only within this request, never permission decisions from the first pass.
             $records = $store->window(array_column($rows, "cID"));
+            $attributes = ($grouped || $guestWindow) ? SelectionCheck::forWindow($records) : null;
             $reader = ($grouped || $guestWindow)
-                ? $store->forScan(array_keys($records))
+                ? $store->forScan(array_keys($records), $attributes)
                 : $store;
+            $stop = false;
             foreach ($rows as $row) {
                 if ($front && count($items) === $params['limit']) {
                     $more = true;
-                    break 2;
+                    $stop = true;
+                    break;
                 }
                 $id = (int) $row['cID'];
                 if ($id <= $after) {
@@ -112,7 +115,8 @@ final class CatalogScan
                 } else {
                     $page = $list->getResult($row);
                 }
-                if (!$page || $page->getAttribute('exclude_search_index')) {
+                if (!$page
+                    || (!$attributes?->missing($page, 'exclude_search_index') && $page->getAttribute('exclude_search_index'))) {
                     continue;
                 }
                 // Reject body-only hits after PageList permission checks. All matches still need live verification.
@@ -138,10 +142,14 @@ final class CatalogScan
                 $items[$id] = $item;
                 if (count($items) > $params['limit']) {
                     $more = true;
-                    break 2;
+                    $stop = true;
+                    break;
                 }
             }
-            if (!$more) {
+            if ($attributes?->changedPages()) {
+                throw new RuntimeException('Catalog attributes changed during verification.');
+            }
+            if ($stop || !$more) {
                 break;
             }
         }

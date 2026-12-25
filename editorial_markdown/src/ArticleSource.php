@@ -30,6 +30,7 @@ final class ArticleSource
     public const SELECTION_OPTIONS = ['Automatic', self::INCLUDE, self::EXCLUDE];
     public const LEGACY_OPTIONS = ['Automatisk' => 'Automatic', 'Inkludera' => self::INCLUDE, 'Exkludera' => self::EXCLUDE];
 
+    private ?SelectionCheck $windowAttributes = null;
     private bool $scanning = false;
     private ?array $checkedIndex = null;
 
@@ -67,10 +68,11 @@ final class ArticleSource
     }
 
     // One bounded window. Never publish from this reader.
-    public function forScan(array $ids = []): self
+    public function forScan(array $ids = [], ?SelectionCheck $attributes = null): self
     {
         $reader = clone $this;
         $reader->scanning = true;
+        $reader->windowAttributes = $attributes;
         $reader->checkedIndex = null;
         $reader->catalogPaths = [];
         if ($ids) {
@@ -175,7 +177,8 @@ final class ArticleSource
 
     private function isSelected(Page $page, array $settings): bool
     {
-        $mode = (string) $page->getAttribute($this->definitions[self::SELECTION_ATTRIBUTE] ?? self::SELECTION_ATTRIBUTE);
+        $mode = $this->windowAttributes?->missing($page, self::SELECTION_ATTRIBUTE)
+            ? '' : (string) $page->getAttribute($this->definitions[self::SELECTION_ATTRIBUTE] ?? self::SELECTION_ATTRIBUTE);
         $mode = self::LEGACY_OPTIONS[$mode] ?? $mode;
         if ($mode === self::EXCLUDE) {
             return false;

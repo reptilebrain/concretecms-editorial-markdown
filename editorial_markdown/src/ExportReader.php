@@ -37,10 +37,10 @@ class ExportReader
         }
     }
 
-    public function forScan(array $ids = []): static
+    public function forScan(array $ids = [], ?SelectionCheck $attributes = null): static
     {
         $scan = clone $this;
-        $scan->source = $this->source->forScan($ids);
+        $scan->source = $this->source->forScan($ids, $attributes);
         return $scan;
     }
 
