@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace Concrete\Package\EditorialMarkdown\Src;
 
+use Concrete\Block\Content\Controller as ContentController;
 use Concrete\Core\Area\Area;
 use Concrete\Core\Block\Block;
+use Concrete\Core\Block\BlockType\BlockType;
 use Concrete\Core\Database\Connection\Connection;
 use Concrete\Core\Page\Page;
 use RuntimeException;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// A single original placement has no ordering ambiguity. All other pages use Core enumeration.
+// One verification window only. No block or permission state is shared between passes.
 final class CatalogPlacements
 {
     private array $records = [];
     private array $rows;
+    private \WeakMap $bodies;
     private array $used = [];
 
     public function __construct(array $records)
@@ -24,6 +27,7 @@ final class CatalogPlacements
         if (count($records) > 50) {
             throw new \InvalidArgumentException('Catalog window exceeded.');
         }
+        $this->bodies = new \WeakMap();
         $this->records = array_column($records, null, 'page');
         $this->rows = $this->load($this->records);
     }
@@ -40,51 +44,104 @@ final class CatalogPlacements
             $params[] = (int) $record['page'];
             $params[] = (int) $record['versionID'];
         }
-        // Count all applicable placements, including those shared across versions, before filtering.
+        // Include every placement before filtering. Bound both the row count and body bytes.
         $rows = app(Connection::class)->fetchAllAssociative(
-            "SELECT v.cID, MAX(v.cvID) AS cvID, MAX(v.bID) AS bID, MAX(v.arHandle) AS arHandle,
-                    MAX(t.btHandle) AS btHandle
+            "SELECT v.cID, v.cvID, v.bID, v.arHandle, v.cbDisplayOrder, v.cbIncludeAll,
+                    v.isOriginal, v.cbOverrideAreaPermissions, v.cbRelationID,
+                    v.cbOverrideBlockTypeCacheSettings, v.cbOverrideBlockTypeContainerSettings,
+                    v.cbEnableBlockContainer, b.btID, b.bName, b.bIsActive, b.uID,
+                    b.bDateAdded, b.bDateModified, b.bFilename, t.btHandle, t.pkgID,
+                    CASE WHEN OCTET_LENGTH(c.content) <= 8192 THEN c.content END AS body
              FROM CollectionVersionBlocks v
              LEFT JOIN Blocks b ON b.bID = v.bID
              LEFT JOIN BlockTypes t ON t.btID = b.btID
+             LEFT JOIN btContentLocal c ON c.bID = v.bID AND t.btHandle = 'content'
              WHERE v.cID IN (?) AND (v.cbIncludeAll = 1 OR (v.cID, v.cvID) IN (" . implode(', ', $pairs) . "))
-             GROUP BY v.cID
-             HAVING COUNT(*) = 1 AND MAX(v.cbIncludeAll) = 0 AND MAX(v.isOriginal) = 1
-                AND MAX(v.cbOverrideAreaPermissions) = 0 AND MAX(t.btHandle) IN ('content', 'image')",
+             ORDER BY v.cID, v.cbDisplayOrder LIMIT 801",
             [array_keys($records), ...$params],
             [Connection::PARAM_INT_ARRAY],
         );
-        return array_column($rows, null, 'cID');
+        if (count($rows) > 800) {
+            return [];
+        }
+        $pages = [];
+        foreach ($rows as $row) {
+            $pages[$row['cID']][] = $row;
+        }
+        return $pages;
     }
 
     public function blocks(Page $page, Area $area): ?array
     {
         $id = (int) $page->getCollectionID();
-        $row = $this->rows[$id] ?? null;
-        if (!$row || $page::class !== Page::class || $area::class !== Area::class
-            || $area->getAreaCollectionObject() !== $page || $area->overrideCollectionPermissions()
-            || $row['arHandle'] !== $area->getAreaHandle() || (int) $row['cvID'] !== (int) $page->getVersionID()) {
+        $rows = $this->rows[$id] ?? [];
+        if (!$rows || $page::class !== Page::class || $area::class !== Area::class
+            || $area->getAreaCollectionObject() !== $page || $area->overrideCollectionPermissions()) {
             return null;
         }
-        $block = Block::getByID((int) $row['bID'], $page, $area);
-        if (!$block || $block->getBlockCollectionObject() !== $page
-            || $block->getBlockTypeHandle() !== $row['btHandle']) {
-            throw new RuntimeException('Catalog block placement unavailable.');
+        $multiple = count($rows) > 1;
+        $previous = null;
+        foreach ($rows as $row) {
+            if ($row['arHandle'] !== $area->getAreaHandle() || (int) $row['cvID'] !== (int) $page->getVersionID()
+                || (int) $row['isOriginal'] !== 1 || (string) $row['cbIncludeAll'] !== '0'
+                || (string) $row['cbOverrideAreaPermissions'] !== '0' || !$row['btHandle']
+                || $row['cbDisplayOrder'] === null || $previous === (int) $row['cbDisplayOrder']
+                || in_array($row['btHandle'], ['core_container', 'core_area_layout'], true)) {
+                return null;
+            }
+            $previous = (int) $row['cbDisplayOrder'];
         }
-        $controller = $block->instance ?? null;
-        if (!is_object($controller) || $controller::class !== match ($row['btHandle']) {
-            'content' => \Concrete\Block\Content\Controller::class,
-            'image' => \Concrete\Block\Image\Controller::class,
-            default => null,
-        }) {
-            return null;
-        }
+        $blocks = [];
         $current = Page::getCurrentPage();
-        if ($current && $current->getCollectionID() != $id) {
-            $block->setBlockActionCollectionID($id);
+        foreach ($rows as $row) {
+            $block = $multiple ? $this->contentBlock($row, $page, $area) : null;
+            $block ??= Block::getByID((int) $row['bID'], $page, $area);
+            if (!$block || $block->getBlockCollectionObject() !== $page
+                || $block->getBlockTypeHandle() !== $row['btHandle']) {
+                throw new RuntimeException('Catalog block placement unavailable.');
+            }
+            if (!$multiple) {
+                $controller = $block->instance ?? null;
+                if (!is_object($controller) || $controller::class !== match ($row['btHandle']) {
+                    'content' => ContentController::class,
+                    'image' => \Concrete\Block\Image\Controller::class,
+                    default => null,
+                }) {
+                    return null;
+                }
+            }
+            if ($current && $current->getCollectionID() != $id) {
+                $block->setBlockActionCollectionID($id);
+            }
+            $blocks[] = $block;
         }
         $this->used[$id] = $this->records[$id];
-        return [$block];
+        return $blocks;
+    }
+
+    private function contentBlock(array $row, Page $page, Area $area): ?Block
+    {
+        // Only the stock Content reader consumes raw HTML. Never bypass extensions or load events.
+        if ($row['btHandle'] !== 'content' || !is_string($row['body']) || $row['pkgID']
+            || app()->bound(ContentController::class)
+            || app('director')->getEventDispatcher()->hasListeners('on_block_load')
+            || ltrim((string) BlockType::getByID($row['btID'])?->getBlockTypeClass(), '\\') !== ContentController::class) {
+            return null;
+        }
+        $body = $row['body'];
+        unset($row['body'], $row['cvID'], $row['cID'], $row['arHandle']);
+        $block = new Block();
+        $block->setPropertiesFromArray($row);
+        $block->setBlockCollectionObject($page);
+        $block->setBlockAreaObject($area);
+        $this->bodies[$block] = $body;
+        return $block;
+    }
+
+    // ArticleSource reads this only after the normal area and block access checks.
+    public function content(Block $block): ?string
+    {
+        return $this->bodies[$block] ?? null;
     }
 
     public function assertCurrent(): void

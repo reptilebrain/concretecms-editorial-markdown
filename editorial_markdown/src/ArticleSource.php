@@ -419,7 +419,8 @@ final class ArticleSource
                 continue;
             }
             if ($type === 'content') {
-                $html = $parser->content((string) $this->controllerFor($block, $type, $area)->content);
+                $body = $this->placements?->content($block) ?? (string) $this->controllerFor($block, $type, $area)->content;
+                $html = $parser->content($body);
             } elseif ($type === 'image') {
                 $html = $parser->imageBlock($this->controllerFor($block, $type, $area));
             } else {
