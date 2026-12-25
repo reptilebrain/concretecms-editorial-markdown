@@ -53,6 +53,9 @@ final class CatalogScan
             $list->filterByParentID($params['parent']);
         }
         $query = $list->deliverQueryObject();
+        if (isset($params['trail'])) {
+            $query->andWhere('p.cID IN (:trail)')->setParameter('trail', $params['trail'], Connection::PARAM_INT_ARRAY);
+        }
         $grouped = $selected === null;
         if ($grouped) {
             // PageList already joins the active version. Use it only to reject stale exports.
@@ -63,7 +66,8 @@ final class CatalogScan
             $query->andWhere('p.cID IN (:ids)')->setParameter('ids', $selected, Connection::PARAM_INT_ARRAY);
         }
         $store = app(ExportReader::class);
-        $budget = $selected === null ? ($front ? 26 : 250) : count($selected);
+        $frontBudget = !empty($params['tree']) ? 51 : 26;
+        $budget = $selected === null ? ($front ? $frontBudget : 250) : count($selected);
         // The FPM guest must build its own path map. Keep oversized selections on the ordinary reader.
         $guestWindow = !$grouped && PHP_SAPI === 'fpm-fcgi' && $budget <= 50;
         $versions = $guestWindow ? self::eligibleRecentVersions($selected) : [];
@@ -71,11 +75,11 @@ final class CatalogScan
         $fetched = 0;
         $more = false;
         while ($fetched < $budget) {
-            $window = min(50, $budget - $fetched);
+            $window = $front ? $budget : min(50, $budget - $fetched);
             $rows = $query->setParameter('boundary', $after)->setMaxResults($window)->execute()->fetchAllAssociative();
             $fetched += count($rows);
             $more = count($rows) === $window;
-            // Keep the default route bounded to 25 candidates. Never consume the lookahead.
+            // Read a single bounded window of candidates. Never consume the lookahead.
             if ($front && $more) {
                 array_pop($rows);
             }
@@ -139,6 +143,9 @@ final class CatalogScan
                 $item = ['title' => $title, 'url' => $origin . $path, 'markdown' => $origin . $md];
                 if (strlen(json_encode($item, JSON_THROW_ON_ERROR)) > 64000) {
                     continue;
+                }
+                if (!empty($params['tree'])) {
+                    $item['up'] = (int) $page->getCollectionParentID();
                 }
                 $items[$id] = $item;
                 if (count($items) > $params['limit']) {

@@ -168,3 +168,23 @@ Open **Diagnostics → Blocks without Markdown support** and choose **Check page
 Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
 
 The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.
+
+## Experimental tree index
+
+With incremental delivery, guest Markdown pages and the text index enabled, try
+`/llms-index.txt?tree=@` on a test site. This requires Pretty URLs, the default
+index path, a canonical site URL, a catalogue key and PHP Sodium. The regular
+`/llms-index.txt` still returns the complete index.
+
+Follow **Explore** to browse the direct children of a page, or **Read page** to
+open its Markdown. For example, `/llms-index.txt?tree=products/cameras` shows
+the path from the home page to Cameras and lists its children. The site tree
+determines the hierarchy. Menus and Page List blocks do not change it.
+
+The home page and each ancestor must have a current guest-visible export.
+If any is missing, the branch returns 404. A child with independent permissions
+can still have its own public Markdown document. Branches support up to eight
+path segments. Each request checks up to 50 child candidates in page ID order.
+Follow **Next pages** even when a batch is empty. The continuation expires after
+15 minutes and only works for that branch and configuration. Configure any
+shared proxy to respect no-store and preserve the query string.

@@ -88,6 +88,21 @@ final class ExportMiddleware implements MiddlewareInterface
         }
         $restricted = !in_array($request->getMethod(), ['GET', 'HEAD'], true)
             || $request->headers->has('Authorization') || app(User::class)->isRegistered();
+        if (!$direct && $index && $path === DirectCatalog::INDEX && $path === $settings['index_path']
+            && str_starts_with($query, 'tree=') && DirectCatalog::route($path) === $path
+            && app('config/database')->get('editorial_markdown::delivery.incremental', false)) {
+            try {
+                $this->source->checkCollision($path, $request->getSchemeAndHttpHost());
+                if ($restricted || !$pages || empty($settings['enabled'])) {
+                    return Catalog::response($request, 404, '');
+                }
+                return TreeIndex::respond($request, $settings, $query);
+            } catch (ExportCollision) {
+                return $frame->next($request);
+            } catch (\Throwable) {
+                return Catalog::response($request, 503);
+            }
+        }
         if (!$direct && ($restricted || $request->query->count())) {
             $response = $frame->next($request);
             $response->headers->set('Cache-Control', 'no-store');

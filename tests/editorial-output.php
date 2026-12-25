@@ -206,6 +206,7 @@ namespace {
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
     use Concrete\Package\EditorialMarkdown\Src\PageListConverter;
     use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
+    use Concrete\Package\EditorialMarkdown\Src\TreeIndex;
 
     if ($argc > 2) {
         fwrite(STDERR, "Usage: php tests/editorial-output.php [/path/to/Concrete/vendor/autoload.php]\n");
@@ -219,6 +220,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/TreeIndex.php';
     require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
@@ -437,6 +439,27 @@ namespace {
         // File failures must still withhold the page.
     } finally {
         Checker::$allowed = true;
+    }
+
+    $branch = new ReflectionMethod(TreeIndex::class, 'branch');
+    foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
+        '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {
+        assertEditorialOutput($branch->invoke(null, ['url' => 'https://example.test' . $path]) === $expected, 'Invalid tree path.');
+    }
+    if (extension_loaded('sodium')) {
+        $resume = new ReflectionMethod(TreeIndex::class, 'resume');
+        $key = random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $cursor = static function (int $expiry) use ($key): string {
+            $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+            $payload = json_encode(['branch', $expiry, 51], JSON_THROW_ON_ERROR);
+            return sodium_bin2base64($nonce . sodium_crypto_secretbox($payload, $nonce, $key), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+        };
+        $valid = $cursor(time() + 60);
+        assertEditorialOutput($resume->invoke(null, $valid, 'branch', $key) === 51, 'Lost tree position.');
+        assertEditorialOutput($resume->invoke(null, $valid, 'other', $key) === null, 'Cross-branch cursor accepted.');
+        foreach (['', 'broken', $cursor(time() - 1), $valid . '&tree=@'] as $invalid) {
+            assertEditorialOutput($resume->invoke(null, $invalid, 'branch', $key) === null, 'Invalid tree cursor accepted.');
+        }
     }
 
     $firstPage = new ReflectionMethod(PageListConverter::class, 'firstPage');
