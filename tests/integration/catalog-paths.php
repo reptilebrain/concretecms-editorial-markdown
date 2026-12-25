@@ -13,7 +13,7 @@ if (PHP_SAPI !== 'cli' || !getenv('MARKDOWN_TEST_DIR')
     || $db->fetchOne('SELECT DATABASE()') !== 'markdown_ci') {
     throw new RuntimeException('Expected an isolated fixture.');
 }
-$paths = $db->fetchAllKeyValue("SELECT cID, cPath FROM PagePaths WHERE ppIsCanonical = 1 AND cPath IN ('/example','/second','/about','/partners') ORDER BY cID LIMIT 2");
+$paths = $db->fetchAllKeyValue("SELECT cID, cPath FROM PagePaths WHERE ppIsCanonical = 1 AND cPath IN ('/catalog-fixture','/second','/about','/partners') ORDER BY cID LIMIT 2");
 if (count($paths) !== 2) {
     throw new RuntimeException('Expected two fixture paths.');
 }
@@ -40,4 +40,5 @@ foreach ([$first => '/renamed-fixture', $second => $paths[$first] . '.md'] as $i
     $window->assertScanPathsCurrent($ids);
 }
 
+touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-paths.ok');
 return 0;

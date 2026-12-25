@@ -96,11 +96,19 @@ for backend in cli fpm; do
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
     curl -fsS "$origin/markdown/pages" | grep -q 'Second'
     if [[ $backend == fpm ]]; then
-        concrete c5:exec "$suite/catalog-paths.php"
-        concrete c5:exec "$suite/catalog-blocks.php"
-        concrete c5:exec "$suite/catalog-versions.php"
-        concrete c5:exec "$suite/catalog-attributes.php"
-        concrete c5:exec "$suite/catalog-placements.php"
+        # The Dashboard edit and search tests have already modified /example.
+        fixture catalog-seed
+        concrete task:export-editorial-markdown --incremental
+        curl -fsS "$origin/catalog-fixture.md" | grep -q 'Catalog probe sample.'
+        for probe in paths blocks versions attributes placements; do
+            test ! -e "$test_dir/catalog-$probe.ok"
+            concrete c5:exec "$suite/catalog-$probe.php"
+            test -f "$test_dir/catalog-$probe.ok"
+            echo "Verified catalog probe $probe"
+        done
+        fixture catalog-clean
+        concrete task:export-editorial-markdown --incremental
+        test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/catalog-fixture.md")" = 404
     fi
     fixture dashboard-exclude
     test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/example.md")" = 404

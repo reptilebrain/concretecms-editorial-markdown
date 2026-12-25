@@ -273,6 +273,17 @@ if ($action === 'dashboard-pretty') {
     app('config')->save('concrete.seo.url_rewriting', true);
     return 0;
 }
+if ($action === 'catalog-seed') {
+    $home = Page::getByID($site->getSiteHomePageID());
+    $page = $home->add(Type::getByHandle('page'), ['cName' => 'Catalog fixture', 'cHandle' => 'catalog-fixture'], Template::getByHandle('full'));
+    $page->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Catalog probe sample.</p>']);
+    $page->getVersionObject()->approve();
+    return 0;
+}
+if ($action === 'catalog-clean') {
+    Page::getByPath('/catalog-fixture')->delete();
+    return 0;
+}
 if ($action === 'dashboard-seed') {
     app('config')->save('concrete.permissions.model', 'advanced');
     app('config')->save('concrete.seo.url_rewriting', false);

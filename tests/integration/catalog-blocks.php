@@ -15,7 +15,7 @@ if (PHP_SAPI !== 'cli' || !getenv('MARKDOWN_TEST_DIR')
     || $db->fetchOne('SELECT DATABASE()') !== 'markdown_ci' || GuestVerifier::backend() !== 'fpm') {
     throw new RuntimeException('Expected an isolated FPM fixture.');
 }
-$page = Page::getByPath('/example', 'ACTIVE');
+$page = Page::getByPath('/catalog-fixture', 'ACTIVE');
 $id = (int) $page->getCollectionID();
 $read = static fn(): array => GuestVerifier::recheck(['limit' => 25], 0, [$id]);
 $initial = $read();
@@ -45,4 +45,5 @@ if ($read() !== $initial) {
     throw new RuntimeException('Failed to recover the original block.');
 }
 
+touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-blocks.ok');
 return 0;

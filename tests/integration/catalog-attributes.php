@@ -15,7 +15,7 @@ if (PHP_SAPI !== 'cli' || !getenv('MARKDOWN_TEST_DIR')
     || $db->fetchOne('SELECT DATABASE()') !== 'markdown_ci' || GuestVerifier::backend() !== 'fpm') {
     throw new RuntimeException('Expected an isolated FPM fixture.');
 }
-$page = Page::getByPath('/example', 'ACTIVE');
+$page = Page::getByPath('/catalog-fixture', 'ACTIVE');
 $id = (int) $page->getCollectionID();
 $version = (int) $page->getVersionID();
 $rows = [['page' => $id, 'versionID' => $version]];
@@ -50,4 +50,5 @@ if ($before->changedPages() || $during->changedPages() !== [$id]) {
     throw new RuntimeException('Failed to detect removal of an exclusion.');
 }
 
+touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-attributes.ok');
 return 0;
