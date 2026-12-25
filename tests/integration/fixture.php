@@ -283,6 +283,15 @@ if ($action === 'catalog-seed') {
         $multi->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => "<p>$label placement.</p>"]);
     }
     $multi->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static HTML placement.</p>']);
+    $multi->addBlock(BlockType::getByHandle('faq'), 'Main', [
+        'sortOrder' => [0], 'title' => ['Delivery?'], 'linkTitle' => ['Delivery'], 'description' => ['<p>Ten days.</p>'],
+    ]);
+    $multi->addBlock(BlockType::getByHandle('youtube'), 'Main', [
+        'videoURL' => 'https://www.youtube.com/watch?v=Example0001', 'title' => 'Assembly',
+    ]);
+    $multi->addBlock(BlockType::getByHandle('testimonial'), 'Main', [
+        'name' => 'Alex', 'paragraph' => 'Easy assembly.',
+    ]);
     $multi->getVersionObject()->approve();
     return 0;
 }

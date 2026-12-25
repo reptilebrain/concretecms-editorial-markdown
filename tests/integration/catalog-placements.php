@@ -60,8 +60,8 @@ $area = Area::get($page, 'Main');
 $window = new CatalogPlacements($rows);
 $blocks = $window->blocks($page, $area);
 $native = $area->getAreaBlocksArray($page);
-if (count($blocks ?? []) !== 4 || count($native) !== 4) {
-    throw new RuntimeException('Expected four grouped placements.');
+if (count($blocks ?? []) !== 7 || count($native) !== 7) {
+    throw new RuntimeException('Expected seven grouped placements.');
 }
 $count = 0;
 foreach ($blocks as $i => $block) {
@@ -149,6 +149,65 @@ try {
 $window->assertCurrent();
 if ($read() !== $initial) {
     throw new RuntimeException('HTML fixture failed to recover.');
+}
+
+foreach ([
+    ['faq', '/catalog-multiple', 'btFaqEntries', 'description', '<p>Changed answer.</p>'],
+    ['youtube', '/catalog-multiple', 'btYouTube', 'videoURL', 'https://www.youtube.com/watch?v=Example0002'],
+    ['testimonial', '/catalog-multiple', 'btTestimonial', 'paragraph', 'Changed quote.'],
+] as [$type, $path, $table, $field, $replacement]) {
+    $page = Page::getByPath($path, 'ACTIVE');
+    $id = (int) $page->getCollectionID();
+    $rows = [$id => ['page' => $id, 'versionID' => (int) $page->getVersionID()]];
+    $window = new CatalogPlacements($rows);
+    $area = Area::get($page, 'Main');
+    $matches = array_filter($window->blocks($page, $area) ?? [], static fn($b) => $b->getBlockTypeHandle() === $type);
+    $block = reset($matches);
+    if (count($matches) !== 1 || (new CatalogPlacements($rows))->coreController($block) !== null) {
+        throw new RuntimeException('Unexpected core controller scope.');
+    }
+    $controller = $window->coreController($block);
+    if (!$controller || $controller->getBlockObject() !== $block) {
+        throw new RuntimeException('Missing scoped core controller.');
+    }
+    if ($type === 'youtube') {
+        $sets = $block->instance->getSets();
+        $controller->view();
+        if ($controller === $block->instance || $sets !== $block->instance->getSets()
+            || $controller->get('videoID') !== 'Example0001') {
+            throw new RuntimeException('YouTube view state was not isolated.');
+        }
+    }
+    $window->assertCurrent();
+    $read = static fn(): array => GuestVerifier::recheck(['limit' => 25], 0, [$id]);
+    $initial = $read();
+    $key = ['bID' => $block->getBlockID()];
+    $original = $db->fetchFirstColumn("SELECT $field FROM $table WHERE bID = ?", array_values($key));
+    if (array_keys($initial) !== [$id] || count($original) !== 1 || $original[0] === $replacement) {
+        throw new RuntimeException('Unexpected core block fixture.');
+    }
+    try {
+        $db->update($table, [$field => $replacement], $key);
+        if ($read() !== []) {
+            throw new RuntimeException('Stale core block accepted.');
+        }
+        if ($type !== 'faq') {
+            try {
+                $window->assertCurrent();
+                throw new RuntimeException('Missed core record edit.');
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== 'Catalog block record changed during verification.') {
+                    throw $error;
+                }
+            }
+        }
+    } finally {
+        $db->update($table, [$field => $original[0]], $key);
+    }
+    $window->assertCurrent();
+    if ($read() !== $initial) {
+        throw new RuntimeException('Core block recovery failed.');
+    }
 }
 
 touch(getenv('MARKDOWN_TEST_DIR') . '/catalog-placements.ok');

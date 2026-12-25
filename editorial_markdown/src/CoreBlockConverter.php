@@ -11,9 +11,10 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class CoreBlockConverter implements BlockConverter
 {
-    public function convert(Block $block, EditorialHtml $html): string
+    public function convert(Block $block, EditorialHtml $html, ?CatalogPlacements $placements = null): string
     {
-        $controller = $block->getController();
+        // FAQ entries are read separately below. A verified FAQ needs no second controller load.
+        $controller = $placements?->coreController($block) ?? $block->getController();
         return match ($block->getBlockTypeHandle()) {
             'google_map' => $this->map($controller->getBlockControllerData(), $html),
             'horizontal_rule' => $html->content('<hr>'),

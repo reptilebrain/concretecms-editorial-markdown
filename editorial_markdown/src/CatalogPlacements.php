@@ -22,6 +22,19 @@ final class CatalogPlacements
     private array $rows;
     private \WeakMap $bodies;
     private array $used = [];
+    private \WeakMap $controllers;
+    private array $expected = [];
+
+    private const STOCK = [
+        'faq' => \Concrete\Block\Faq\Controller::class,
+        'youtube' => \Concrete\Block\Youtube\Controller::class,
+        'testimonial' => \Concrete\Block\Testimonial\Controller::class,
+    ];
+
+    private const FIELDS = [
+        'youtube' => ['title', 'videoURL'],
+        'testimonial' => ['name', 'position', 'company', 'companyURL', 'paragraph', 'fID', 'awardImageID'],
+    ];
 
     public function __construct(array $records)
     {
@@ -29,6 +42,7 @@ final class CatalogPlacements
             throw new \InvalidArgumentException('Catalog window exceeded.');
         }
         $this->bodies = new \WeakMap();
+        $this->controllers = new \WeakMap();
         $this->records = array_column($records, null, 'page');
         $this->rows = $this->load($this->records);
     }
@@ -117,6 +131,9 @@ final class CatalogPlacements
             if ($row['btHandle'] === 'html' && !$row['pkgID'] && is_string($row['body'])) {
                 $this->bodies[$block] = $row['body'];
             }
+            if (!$row['pkgID'] && isset(self::STOCK[$row['btHandle']]) && is_object($block->instance)) {
+                $this->controllers[$block] = $block->instance;
+            }
             $blocks[] = $block;
         }
         $this->used[$id] = $this->records[$id];
@@ -164,8 +181,63 @@ final class CatalogPlacements
         return $instance;
     }
 
+    // Only the default converter can opt in, after access and template checks.
+    public function coreController(Block $block): ?object
+    {
+        $instance = $this->controllers[$block] ?? null;
+        $type = $block->getBlockTypeHandle();
+        if (!$instance || $instance !== $block->instance || $instance::class !== (self::STOCK[$type] ?? null)
+            || $instance->getBlockObject() !== $block || app()->bound($instance::class)
+            || app('director')->getEventDispatcher()->hasListeners('on_block_load')) {
+            return null;
+        }
+        if ($type === 'faq') {
+            return $instance;
+        }
+        $record = $instance->getBlockControllerData();
+        if (!$record || (int) $record->bID !== (int) $block->getBlockID()) {
+            return null;
+        }
+        $values = [];
+        foreach (self::FIELDS[$type] as $field) {
+            $values[$field] = (string) $record->{$field};
+        }
+        if ($type === 'youtube' && ((string) $instance->videoURL !== $values['videoURL']
+            || (string) ($instance->getSets()['title'] ?? '') !== $values['title'])) {
+            return null;
+        }
+        $this->expected[$type][$block->getBlockID()] = $values;
+        // YouTube view() writes derived video and playlist IDs to the controller.
+        return $type === 'youtube' ? clone $instance : $instance;
+    }
+
+    private function checkRecords(): void
+    {
+        foreach ($this->expected as $type => $expected) {
+            $table = $type === 'youtube' ? 'btYouTube' : 'btTestimonial';
+            $fields = implode(', ', self::FIELDS[$type]);
+            $rows = app(Connection::class)->fetchAllAssociative(
+                "SELECT bID, $fields FROM $table WHERE bID IN (?)",
+                [array_keys($expected)],
+                [Connection::PARAM_INT_ARRAY],
+            );
+            foreach ($rows as $row) {
+                $id = $row['bID'];
+                unset($row['bID']);
+                if (($expected[$id] ?? null) !== array_map('strval', $row)) {
+                    throw new RuntimeException('Catalog block record changed during verification.');
+                }
+                unset($expected[$id]);
+            }
+            if ($expected) {
+                throw new RuntimeException('Catalog block record missing during verification.');
+            }
+        }
+    }
+
     public function assertCurrent(): void
     {
+        $this->checkRecords();
         $current = $this->load($this->used);
         foreach ($this->used as $id => $record) {
             if (($current[$id] ?? null) !== $this->rows[$id]) {

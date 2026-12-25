@@ -450,7 +450,10 @@ final class ArticleSource
                 } else {
                     $class = $converter::class;
                 }
-                $html = $converter->convert($block, $parser);
+                $html = $this->scanning && $converter instanceof CoreBlockConverter
+                    && !array_key_exists($type, $settings['block_converters'] ?? [])
+                    ? $converter->convert($block, $parser, $this->placements)
+                    : $converter->convert($block, $parser);
                 $adapterHashes[$type] = hash_file('sha256', (new \ReflectionClass($class))->getFileName());
             }
             if ($html !== '') {
