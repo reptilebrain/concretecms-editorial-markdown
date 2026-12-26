@@ -21,18 +21,49 @@ verify_prior_index() {
     return 1
 }
 fixture tree-before
+concrete task:export-editorial-markdown
+test -s "$test_dir/tree-store/active"
 verify_prior_index
+fixture tree-record
+test -s "$test_dir/tree-state.prior"
+cp "$test_dir/optics" "$test_dir/old-optics"
 test -s "$test_dir/tree-state"
 mv packages/editorial_markdown "$test_dir/tree-old"
 mv "$test_dir/tree-current" packages/editorial_markdown
-if [[ $MARKDOWN_VERSION == 0.5.2 ]]; then
-    echo 'Same-version candidate. No package upgrade verified.'
-else
-    concrete c5:package:update editorial_markdown
-fi
+test "$MARKDOWN_VERSION" != 0.5.2
+concrete c5:package:update editorial_markdown
 fixture tree-after
 test -s "$test_dir/tree-state.ok"
+# The first requests must work before either job runs. Never serve a withdrawn document.
+check_upgrade() {
+    local output="$test_dir/upgrade-response"
+    fetch -f "$origin/optics.md" > "$output"
+    cmp "$test_dir/old-optics" "$output"
+    fetch -f "$origin/prior-index.txt" > "$output"
+    grep -Fq "$origin/optics.md" "$output"
+    fixture tree-deny-parent
+    test "$(fetch -o "$output" -w '%{http_code}' "$origin/optics.md")" = 404
+    test ! -s "$output"
+    fetch -f "$origin/prior-index.txt" > "$output"
+    if grep -Fqi 'optics' "$output"; then exit 1; fi
+    grep -Fq "$origin/tripods.md" "$output"
+    fixture tree-restore-parent
+    fetch -f "$origin/optics.md" > "$output"
+    cmp "$test_dir/old-optics" "$output"
+}
+check_upgrade
+fixture tree-scheduled
+check_upgrade
+fixture tree-incremental
+echo 'Verified previous exports and live revocation before worker restart.'
+for _ in {1..20}; do
+    concrete task:export-editorial-markdown --incremental
+    fixture tree-refreshed
+    if [[ -f $test_dir/tree-state.refreshed ]]; then break; fi
+done
+test -f "$test_dir/tree-state.refreshed"
 verify_prior_index
+echo 'Verified updated fingerprint and unchanged Markdown after reconciliation.'
 test "$(cat llms.txt)" = 'Existing publisher'
 mv llms.txt "$test_dir/tree-existing"
 discovery="$origin/llms.txt"
@@ -55,6 +86,7 @@ tree_test() {
     fetch -fI "$discovery" > "$out.headers"
     grep -iq '^Content-Type: text/plain' "$out.headers"
     fetch -f "$root" > "$out"
+    grep -Fq "[Complete index](<$origin/llms-index.txt>)" "$out"
     grep -Fq "[Explore](<$section>) — Compare lenses." "$out"
     fetch -f -D "$out.headers" "$section" > "$out"
     grep -Fq "](<$root>) > [Optics](<$section>)" "$out"
@@ -91,6 +123,10 @@ tree_test() {
 
     # Excluding an entire group must not hide the next public document.
     fixture tree-exclude-window
+    fetch -f "$root" > "$out"
+    grep -Fq "[Complete index](<$origin/llms-index.txt>)" "$out"
+    if grep -Fq "[Explore](<$section>)" "$out"; then exit 1; fi
+    cp "$out" "$out.sparse"
     fetch -f "$section" > "$out"
     if grep -Fq 'lens-' "$out"; then exit 1; fi
     next=$(sed -nE 's/^- \[Next pages\]\(<([^>]+)>\)$/\1/p' "$out")
@@ -101,6 +137,7 @@ tree_test() {
     if grep -Fq 'lens-1.md' "$out"; then exit 1; fi
     fixture tree-deny-leaf
     fetch -f "$root" > "$out"
+    cmp "$out.sparse" "$out"
     grep -Fq "$origin/optics.md" "$out"
     if grep -Fq -e "[Explore](<$section>)" -e 'Compare lenses.' "$out"; then exit 1; fi
     fixture tree-restore-leaf

@@ -195,8 +195,12 @@ final class ArticleSource
     }
 
     /** @return array|null Null means this article is no longer eligible. */
-    public function read(?array $settings = null, bool $discovery = false, ?SelectionCheck $selection = null): ?array
-    {
+    public function read(
+        ?array $settings = null,
+        bool $discovery = false,
+        ?SelectionCheck $selection = null,
+        ?array $published = null,
+    ): ?array {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
             throw new \RuntimeException('Export requires an enabled pilot and an anonymous context.');
@@ -281,9 +285,14 @@ final class ArticleSource
             'blocks' => $inputs,
             'files' => $parser->files(),
         ];
-        $fingerprint = hash('sha256', serialize([$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
+        $inputsForHash = [$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
             hash_file('sha256', __DIR__ . '/EditorialHtml.php'), hash_file('sha256', __DIR__ . '/ExportStore.php'),
-            hash_file('sha256', $settings['dependency_lock'])]));
+            hash_file('sha256', $settings['dependency_lock'])];
+        $fingerprint = hash('sha256', serialize($inputsForHash));
+        if ($published !== null && $published['fingerprint'] !== $fingerprint
+            && !PreviousExport::matches($inputsForHash, $published['fingerprint'], $published['digest'])) {
+            return null;
+        }
         return $data + ['fingerprint' => $fingerprint];
     }
 

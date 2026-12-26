@@ -202,8 +202,7 @@ passes both guest checks. For a useful preview, give each section a short page
 description in Concrete. The index uses up to 140 characters of plain text.
 The extra check considers up to 50 child candidates shared across the current
 group. If no public child is confirmed within that budget, the section link
-may be missing even when public pages exist further down. Use the complete
-index for exhaustive discovery. The section URL still checks access on every
+may be missing even when public pages exist further down. Every section includes the same **Complete index** link for exhaustive discovery. The section URL still checks access on every
 request.
 
 The home page and each ancestor must have a current guest-visible export.

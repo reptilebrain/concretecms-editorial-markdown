@@ -64,6 +64,8 @@ Verify GET and HEAD with an anonymous client. Check the index, Markdown content 
 
 ## Upgrade, pause and remove
 
+When moving from 0.5.2 to 0.6.0, resume the scheduled export or incremental worker after the package update. An unchanged export can remain available while the worker catches up. The reader checks guest access, reconstructs the previous fingerprint with current content and settings, and requires a fresh conversion to match the stored bytes. Changed or unverifiable exports stay unavailable until refreshed. For incremental delivery, allow a full scan and drain the queue. For scheduled delivery, run a full export. Check a public document and its index as a guest before and after the refresh.
+
 When upgrading from 0.5.0 in incremental mode, keep the incremental worker running. Verify both lists and an updated page as a guest before retiring any separate full export job used only for the text index. Scheduled full exports still need their own job.
 
 When upgrading from a version before 0.5.0, review the [new block support](configuration.md#unsupported-blocks). Existing configurations without a saved block policy remain strict, but pages previously withheld because of unsupported blocks may now qualify. Pause publishing if you need to review those pages first. Refresh background exports and the text index before resuming.

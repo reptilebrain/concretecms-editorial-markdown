@@ -80,7 +80,9 @@ final class TreeIndex
             $crumbs[] = self::link($ancestor['title'], $base . self::branch($ancestor));
         }
         $lines = ['# ' . EditorialHtml::label($trail[$parent]['title']), '', implode(' > ', $crumbs), '',
-            self::link('Read page', $trail[$parent]['markdown']), '', '## Children', ''];
+            self::link('Read page', $trail[$parent]['markdown']), '',
+            'Explore links show selected sections. For all listed pages, see the '
+                . self::link('Complete index', $origin . DirectCatalog::INDEX) . '.', '', '## Children', ''];
         $paths = [];
         if (count($trail) < 9) {
             foreach ($items as $id => $item) {

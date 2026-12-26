@@ -195,13 +195,15 @@ final class ExportStore
         foreach ($candidates as $export => [$entry, $body]) {
             try {
                 $selection = $this->source->exportSettings($export, $settings);
-                $source = $selection ? $this->source->read($selection) : null;
+                $source = $selection ? $this->source->read($selection, published: [
+                    'fingerprint' => $entry['fingerprint'], 'digest' => $entry['hash'],
+                ]) : null;
             } catch (\Throwable $error) {
                 $cacheable = false;
                 app('log')->warning('Editorial Markdown withheld ' . $export . ': ' . $error->getMessage());
                 continue;
             }
-            if (!$source || $source['fingerprint'] !== $entry['fingerprint']) {
+            if (!$source || $source['title'] !== $entry['title'] || $source['url'] !== $entry['url']) {
                 continue;
             }
             if (!$isIndex) {

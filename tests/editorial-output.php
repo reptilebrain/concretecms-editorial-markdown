@@ -205,6 +205,7 @@ namespace {
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
     use Concrete\Package\EditorialMarkdown\Src\PageListConverter;
+    use Concrete\Package\EditorialMarkdown\Src\PreviousExport;
     use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
     use Concrete\Package\EditorialMarkdown\Src\TreeIndex;
 
@@ -227,6 +228,31 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
 
     require dirname(__DIR__) . '/editorial_markdown/src/ExportReader.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/ExportStore.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/PreviousExport.php';
+    $legacy = [
+        ['html_only' => true], ['title' => 'Optics', 'url' => '/optics', 'version' => 3],
+        ['faq' => '7fde97a01a6b70901663ccb406a61493bb29cd3629e5d2f41b5be44dad2885f7',
+            'page_list' => '8e74335c04f1b645d447bd0fb3308468c28ea9b51cfe371daceb1d6f61433ec3', 'custom' => 'adapter'],
+        '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8', 'renderer',
+        '789c5b211ba88008bc9abcc4de9b48640668397a16a43dbf7ad6d06d832a3f17', 'lock',
+    ];
+    $fingerprint = hash('sha256', serialize($legacy));
+    $digest = hash('sha256', json_encode(['Optics', '/optics'], JSON_THROW_ON_ERROR));
+    $live = $legacy;
+    $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
+    assertEditorialOutput(PreviousExport::matches($live, $fingerprint, $digest), 'Unchanged export lost during upgrade.');
+    assertEditorialOutput(!PreviousExport::matches($live, $fingerprint, str_repeat('0', 64)), 'Changed body accepted.');
+    foreach ([0, 1, 2, 4, 6] as $i) {
+        $modified = $live;
+        if ($i < 3) {
+            $modified[$i][['enabled', 'version', 'custom'][$i]] = 'different';
+        } else {
+            $modified[$i] = 'different';
+        }
+        assertEditorialOutput(!PreviousExport::matches($modified, $fingerprint, $digest), 'Changed export inputs accepted.');
+    }
+
     foreach ([null, '', '/'] as $root) {
         assertEditorialOutput(ExportReader::canonicalPath($root, 42, 42) === '/', 'Missing home export');
         assertEditorialOutput(ExportReader::canonicalPath($root, 7, 42) === null, 'Unexpected root alias');

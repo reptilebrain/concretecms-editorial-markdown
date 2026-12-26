@@ -98,11 +98,11 @@ class ExportReader
         return $this->lookup($path) === $row ? $body : null;
     }
 
-    public function current(string $path): ?array
+    public function current(string $path, ?array $published = null): ?array
     {
         $selection = $this->source->exportSettings($path, $this->settings);
         try {
-            return $selection ? $this->source->read($selection) : null;
+            return $selection ? $this->source->read($selection, published: $published) : null;
         } catch (EditorialFileUnavailable) {
             // Withdraw the whole page until every referenced file is public again.
             return null;
@@ -132,14 +132,15 @@ class ExportReader
         ) ?: null;
     }
 
-    public function verified(int $id, string $path, array $row): ?string
+    public function verified(int $id, string $path, array $row, bool $requireCurrent = false): ?string
     {
         if ((int) $row["page"] !== $id || (int) $row['site'] !== $this->site || !(int) $row['ready'] || hash('sha256', $path) !== $row['pathHash']) {
             return null;
         }
-        $data = $this->current($path);
+        // Reconciliation must still replace every previous-generation fingerprint.
+        $data = $this->current($path, $requireCurrent ? null : $row);
         if (!$data || (int) $data['id'] !== $id || (int) $data['version'] !== (int) $row['versionID']
-            || $row['fingerprint'] !== $data['fingerprint'] || !preg_match('/^[a-f0-9]{64}$/D', $row['digest'])) {
+            || ($requireCurrent && $row['fingerprint'] !== $data['fingerprint']) || !preg_match('/^[a-f0-9]{64}$/D', $row['digest'])) {
             return null;
         }
         $key = $row['digest'];

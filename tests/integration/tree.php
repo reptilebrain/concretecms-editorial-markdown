@@ -20,17 +20,29 @@ if ($action === 'tree-before') {
     if ($version !== '0.5.2') {
         throw new RuntimeException('Unexpected previous package.');
     }
+    app('config')->save('concrete.seo.url_rewriting', true);
+    app('config')->save('concrete.permissions.model', 'advanced');
+    app('config')->save('concrete.cache.pages', false);
+    $config->save('editorial_markdown_test::pilot.index_path', '/unrelated.txt');
     $folder = $home->add(Type::getByHandle('page'), [
         'cName' => 'Optics', 'cHandle' => 'optics', 'cDescription' => 'Compare lenses.',
     ], Template::getByHandle('full'));
     $folder->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Optics catalogue.</p>']);
     $folder->setAttribute('editorial_markdown_export', 'Include');
     $folder->getVersionObject()->approve();
+    $other = $home->add(Type::getByHandle('page'), [
+        'cName' => 'Tripods', 'cHandle' => 'tripods',
+    ], Template::getByHandle('full'));
+    $other->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Tripod catalogue.</p>']);
+    $other->getVersionObject()->approve();
+    $runtime = DIR_BASE . '/packages/editorial_markdown/runtime/vendor';
+    $bundled = is_file($runtime . '/autoload.php');
     $config->save('editorial_markdown::pilot', [
         'enabled' => true, 'delivery' => 'stored', 'incremental' => true, 'text_index' => true,
         'index_path' => '/prior-index.txt', 'use_sitemap' => true, 'areas' => ['Main'],
-        'store' => $directory . '/tree-store', 'autoload' => getenv('MARKDOWN_BUNDLE') . '/dependencies/vendor/autoload.php',
-        'dependency_lock' => getenv('MARKDOWN_BUNDLE') . '/dependencies/composer.lock',
+        'store' => $directory . '/tree-store',
+        'autoload' => $bundled ? $runtime . '/autoload.php' : getenv('MARKDOWN_BUNDLE') . '/dependencies/vendor/autoload.php',
+        'dependency_lock' => $bundled ? $runtime . '/composer/installed.php' : getenv('MARKDOWN_BUNDLE') . '/dependencies/composer.lock',
         'catalog_key' => bin2hex(random_bytes(32)),
     ]);
     $config->save('editorial_markdown::delivery.incremental', true);
@@ -41,8 +53,30 @@ if ($action === 'tree-before') {
 }
 
 $folder = Page::getByPath('/optics');
+if ($action === 'tree-record' || $action === 'tree-refreshed') {
+    $row = $db->fetchAssociative('SELECT fingerprint, digest, generation FROM EditorialMarkdownExports WHERE page=? AND ready=1', [
+        $folder->getCollectionID(),
+    ]);
+    if (!$row) {
+        throw new RuntimeException('Missing incremental export.');
+    }
+    if ($action === 'tree-record') {
+        file_put_contents($path . '.prior', json_encode($row, JSON_THROW_ON_ERROR));
+    } else {
+        $prior = json_decode(file_get_contents($path . '.prior'), true, 16, JSON_THROW_ON_ERROR);
+        if ($row['fingerprint'] !== $prior['fingerprint'] && $row['digest'] === $prior['digest']
+            && (int) $row['generation'] > (int) $prior['generation']) {
+            touch($path . '.refreshed');
+        }
+    }
+    return 0;
+}
 if ($version !== getenv('MARKDOWN_VERSION') || !$folder || $folder->isError()) {
     throw new RuntimeException('Missing current package or branch.');
+}
+if ($action === 'tree-scheduled' || $action === 'tree-incremental') {
+    $config->save('editorial_markdown::delivery.incremental', $action === 'tree-incremental');
+    return 0;
 }
 if ($action === 'tree-after') {
     [$id, $saved] = json_decode(file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
