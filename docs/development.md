@@ -14,6 +14,16 @@
 
 Run commands from a full Git checkout. Distribution ZIPs omit test harnesses and Git history. Keep local release builds in `dist/` or outside the checkout.
 
+## Choosing which Concrete versions to test
+
+Start with the newest supported Concrete CMS version (currently 9.5.8). Run the relevant functional, permission and regression tests on that version during development, including prototypes and performance optimizations. Keep the same version and fixture when comparing benchmark results.
+
+- If you suspect a version-specific issue, reproduce it on the affected versions and verify the fix there.
+- If a change relies on Concrete internals that may differ between versions, consider checking the oldest supported version early.
+- Run lab jobs sequentially until parallel execution has been validated.
+
+Before creating a release draft, run the [full compatibility matrix](#required-compatibility-matrix) against the committed release inputs. Only the full run can update `tests/compatibility.txt`. Existing pull request checks still apply.
+
 ## PHP checks
 
 Pull requests run a separate PER-CS check with PHP CS Fixer 3.95.33 on PHP 8.4. To reproduce it locally with the same standalone tool, run the following from the repository root.
