@@ -51,6 +51,12 @@ $selections = $action === 'before-upgrade'
     ? ['automatic' => 'Automatisk', 'included' => 'Inkludera', 'excluded' => 'Exkludera']
     : ['automatic' => 'Automatic', 'included' => 'Include', 'excluded' => 'Exclude'];
 $db = app(\Concrete\Core\Database\Connection\Connection::class);
+if (in_array($action, ['tree-deny-leaf', 'tree-restore-leaf', 'tree-deny-parent', 'tree-restore-parent'], true)) {
+    $treeLeaf = str_ends_with($action, '-leaf');
+    $action = str_contains($action, '-deny-') ? 'deny' : 'restore';
+} elseif (str_starts_with($action, 'tree-')) {
+    return require __DIR__ . '/tree.php';
+}
 if (in_array($action, ['clean-install', 'reinstalled', 'uninstalled', 'after-upgrade', 'before-upgrade'], true)) {
     $expected = in_array($action, ['uninstalled', 'before-upgrade'], true) ? 0 : 5;
     $tables = $db->fetchFirstColumn("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
@@ -407,7 +413,12 @@ if (in_array($action, ['dashboard-deny', 'dashboard-grant'], true)) {
     $target = 'Example';
     $action = $action === 'dashboard-deny' ? 'deny' : 'restore';
 }
-$page = Page::getByPath('/' . strtolower($target), 'RECENT');
+$targetPath = '/' . strtolower($target);
+if (isset($treeLeaf)) {
+    $target = $treeLeaf ? 'Lens 51' : 'Optics';
+    $targetPath = $treeLeaf ? '/optics/lens-51' : '/optics';
+}
+$page = Page::getByPath($targetPath, 'RECENT');
 if ($page->isError() || $page->getCollectionName() !== $target) {
     throw new RuntimeException('Expected the revocation fixture page.');
 }

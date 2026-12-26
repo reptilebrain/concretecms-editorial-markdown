@@ -220,6 +220,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/DirectCatalog.php';
     require dirname(__DIR__) . '/editorial_markdown/src/TreeIndex.php';
     require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
@@ -244,8 +245,24 @@ namespace {
         }
     }
 
-    function app(string $class): UserInfoRepository|Connection
+    final class TreeRoutingConfig
     {
+        public static bool $pretty = true;
+
+        public function get(string $key): bool
+        {
+            if ($key !== 'concrete.seo.url_rewriting') {
+                throw new LogicException('Unexpected routing setting.');
+            }
+            return self::$pretty;
+        }
+    }
+
+    function app(string $class): UserInfoRepository|Connection|TreeRoutingConfig
+    {
+        if ($class === 'config') {
+            return new TreeRoutingConfig();
+        }
         if ($class === Connection::class) {
             return new Connection();
         }
@@ -447,6 +464,21 @@ namespace {
     assertEditorialOutput(TreeIndex::description("<p>Åäö</p>\n\t  [shop](bad)") === 'Åäö \\[shop\\](bad)', 'Unsafe section description.');
     assertEditorialOutput(TreeIndex::description(str_repeat('字', 141)) === str_repeat('字', 139) . '…', 'Incorrect section length.');
     assertEditorialOutput(TreeIndex::description('   ') === '', 'Empty section description.');
+    $treeSettings = ['enabled' => true, 'text_index' => true, 'index_path' => '/llms-index.txt', 'catalog_key' => str_repeat('a', 64)];
+    foreach ([
+        ['enabled' => false], ['text_index' => false], ['html_only' => true],
+        ['catalog_key' => ''], ['index_path' => '/llms.txt'], ['index_path' => '/prior-index.txt'],
+    ] as $disabled) {
+        assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $disabled + $treeSettings) === null, 'Unavailable section link.');
+    }
+    foreach (['', 'https://example.test/path', 'https://user@example.test', 'https://example.test?x=1'] as $origin) {
+        assertEditorialOutput(TreeIndex::rootUrl($origin, $treeSettings) === null, 'Invalid discovery origin.');
+    }
+    TreeRoutingConfig::$pretty = false;
+    assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $treeSettings) === null, 'Pretty URLs must be enabled.');
+    TreeRoutingConfig::$pretty = true;
+    $expectedRoot = extension_loaded('sodium') ? $treeUrl : null;
+    assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $treeSettings) === $expectedRoot, 'Tree discovery requires no JSON listing.');
     $branch = new ReflectionMethod(TreeIndex::class, 'branch');
     foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
         '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {

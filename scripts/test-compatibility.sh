@@ -13,6 +13,8 @@ cleanup() {
 trap cleanup EXIT
 mkdir "$work/previous"
 bash "$root/scripts/extract-upgrade.sh" 0.3.0 "$work/previous"
+mkdir "$work/previous/recent"
+bash "$root/scripts/extract-upgrade.sh" 0.5.2 "$work/previous/recent"
 diff -qr "$root/editorial_markdown" "$bundle/editorial_markdown"
 for version in 9.5.5 9.5.6 9.5.7 9.5.8; do
   echo "Testing $version"
@@ -23,7 +25,8 @@ _, candidate = candidate_images(sys.argv[1])
 print(candidate['local_image_config_ids']['app'], candidate['core_revision'], candidate['base_images']['mariadb']['image'])
 PY
   )
-  export MARIADB_PASSWORD=$(openssl rand -hex 16)
+  export MARIADB_PASSWORD
+  MARIADB_PASSWORD=$(openssl rand -hex 16)
   db=$(docker run --pull=never -d --network none --tmpfs /var/lib/mysql:rw,size=1g -e MARIADB_DATABASE=markdown_ci -e MARIADB_USER=markdown_ci \
     -e MARIADB_PASSWORD -e MARIADB_RANDOM_ROOT_PASSWORD=1 "$database")
   for ((i=0;i<60;i++)); do
