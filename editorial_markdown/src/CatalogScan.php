@@ -29,6 +29,62 @@ final class CatalogScan
         return [$items, $last, $more];
     }
 
+    // Candidate IDs are only hints. A live child must still pass both guest scans.
+    public static function sections(array $parents): array
+    {
+        if (!$parents) {
+            return [];
+        }
+        $db = app(Connection::class);
+        $site = (int) app('site')->getDefault()->getSiteID();
+        $pending = array_fill_keys($parents, 0);
+        $found = [];
+        $remaining = TreeIndex::CANDIDATES;
+        // First try one child per parent. Share the remaining budget among unresolved
+        // branches, so one wide folder cannot starve the other branches.
+        foreach ([1, 4, TreeIndex::CANDIDATES] as $size) {
+            if (!$pending || $remaining < count($pending)) {
+                break;
+            }
+            $limit = min($size, intdiv($remaining, count($pending)));
+            $selects = $values = [];
+            foreach ($pending as $parent => $after) {
+                $selects[] = '(SELECT p.cID, p.cParentID FROM Pages p
+                    JOIN EditorialMarkdownExports e ON e.page=p.cID AND e.site=? AND e.ready=1
+                    WHERE p.cParentID=? AND p.cID>? AND p.cIsActive=1 AND p.cPointerID=0
+                    ORDER BY p.cID LIMIT ' . $limit . ')';
+                array_push($values, $site, $parent, $after);
+            }
+            $sql = count($selects) === 1 ? substr($selects[0], 1, -1) : implode(' UNION ALL ', $selects);
+            $rows = $db->fetchAllAssociative($sql, $values);
+            if (!$rows) {
+                break;
+            }
+            $remaining -= count($rows);
+            $counts = $candidates = [];
+            foreach ($rows as $row) {
+                $id = (int) $row['cID'];
+                $parent = (int) $row['cParentID'];
+                $candidates[$id] = $parent;
+                $counts[$parent] = ($counts[$parent] ?? 0) + 1;
+                $pending[$parent] = max($pending[$parent], $id);
+            }
+            [$children] = self::verified(['tree' => true, 'trail' => array_keys($candidates),
+                'limit' => TreeIndex::CANDIDATES], 0, front: true);
+            foreach ($children as $id => $child) {
+                if (($candidates[$id] ?? null) === $child['up']) {
+                    $found[$child['up']] = true;
+                }
+            }
+            foreach ($pending as $parent => $after) {
+                if (isset($found[$parent]) || ($counts[$parent] ?? 0) < $limit) {
+                    unset($pending[$parent]);
+                }
+            }
+        }
+        return $found;
+    }
+
     public static function scan(array $params, int $after, ?array $selected = null, bool $front = false): array
     {
         $site = app('site')->getDefault();
@@ -147,6 +203,9 @@ final class CatalogScan
                 }
                 if (!empty($params['tree'])) {
                     $item['up'] = (int) $page->getCollectionParentID();
+                    if (isset($params['parent'])) {
+                        $item['description'] = TreeIndex::description((string) $page->getCollectionDescription());
+                    }
                 }
                 $items[$id] = $item;
                 if (count($items) > $params['limit']) {

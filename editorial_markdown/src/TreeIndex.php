@@ -30,7 +30,13 @@ final class TreeIndex
 
     public static function entry(string $url): string
     {
-        return '- [Browse by section](' . $url . '): Follow breadcrumbs and links to public Markdown pages.';
+        return '- [Browse by section](' . $url . '): Follow Explore into a section, Next pages for more results, and page titles to read Markdown.';
+    }
+
+    public static function description(string $text): string
+    {
+        $text = trim(preg_replace('/[\p{C}\s]+/u', ' ', strip_tags($text)) ?? '');
+        return EditorialHtml::label(mb_strlen($text) > 140 ? rtrim(mb_substr($text, 0, 139)) . '…' : $text);
     }
 
     public static function respond(Request $request, array $settings, string $query): Response
@@ -75,16 +81,32 @@ final class TreeIndex
         }
         $lines = ['# ' . EditorialHtml::label($trail[$parent]['title']), '', implode(' > ', $crumbs), '',
             self::link('Read page', $trail[$parent]['markdown']), '', '## Children', ''];
-        foreach ($items as $item) {
+        $paths = [];
+        if (count($trail) < 9) {
+            foreach ($items as $id => $item) {
+                if ($item['up'] === $parent && ($path = self::branch($item)) !== null) {
+                    $paths[$id] = $path;
+                }
+            }
+        }
+        $sections = CatalogScan::sections(array_keys($paths));
+        $listed = false;
+        foreach ($items as $id => $item) {
             if ($item['up'] !== $parent) {
                 continue;
             }
-            $child = self::branch($item);
             $line = '- ' . self::link($item['title'], $item['markdown']);
-            if ($child !== null && count($trail) < 9) {
-                $line .= ' · ' . self::link('Explore', $base . $child);
+            if (isset($sections[$id], $paths[$id])) {
+                $line .= ' · ' . self::link('Explore', $base . $paths[$id]);
+                if (($item['description'] ?? '') !== '') {
+                    $line .= ' — ' . $item['description'];
+                }
             }
+            $listed = true;
             $lines[] = $line;
+        }
+        if (!$listed && !$more) {
+            $lines[] = $after ? 'No more public pages in this section.' : 'No public pages in this section.';
         }
         if ($more) {
             if ($last <= $after) {

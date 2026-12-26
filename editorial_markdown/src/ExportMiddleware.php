@@ -38,7 +38,10 @@ final class ExportMiddleware implements MiddlewareInterface
                     || $request->headers->has('Authorization') || app(User::class)->isRegistered()) {
                     return Catalog::response($request, 404, '');
                 }
-                $body = "# Website index\n\n" . TreeIndex::entry($root) . "\n"
+                $body = "# Website index\n\n"
+                    . "> Start with Browse by section. Use the breadcrumb links to go back up.\n"
+                    . "> Follow Next pages exactly as given, even if a group is empty. Restart the section if a link expires.\n\n"
+                    . TreeIndex::entry($root) . "\n"
                     . '- [Complete index](' . $origin . DirectCatalog::INDEX . "): All public pages.\n";
                 $response = Catalog::response($request, 200, $body);
                 $response->headers->set('Content-Type', 'text/plain; charset=utf-8');

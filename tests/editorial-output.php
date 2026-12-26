@@ -443,7 +443,10 @@ namespace {
 
     $treeUrl = 'https://example.test/llms-index.txt?tree=@';
     assertEditorialOutput(TreeIndex::entry($treeUrl) === '- [Browse by section](' . $treeUrl
-        . '): Follow breadcrumbs and links to public Markdown pages.', 'Invalid tree discovery link.');
+        . '): Follow Explore into a section, Next pages for more results, and page titles to read Markdown.', 'Invalid tree discovery link.');
+    assertEditorialOutput(TreeIndex::description("<p>Åäö</p>\n\t  [shop](bad)") === 'Åäö \\[shop\\](bad)', 'Unsafe section description.');
+    assertEditorialOutput(TreeIndex::description(str_repeat('字', 141)) === str_repeat('字', 139) . '…', 'Incorrect section length.');
+    assertEditorialOutput(TreeIndex::description('   ') === '', 'Empty section description.');
     $branch = new ReflectionMethod(TreeIndex::class, 'branch');
     foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
         '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {
