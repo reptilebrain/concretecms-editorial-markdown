@@ -183,20 +183,29 @@ if ($read() !== $initial) {
     throw new RuntimeException('HTML fixture failed to recover.');
 }
 
+// Area::get caches its original Page. A second lookup can return a cached clone.
+// Mixed instances must fall back to Core even when their collection IDs match.
+if ((new CatalogPlacements($rows))->blocks(clone $page, $area) !== null) {
+    throw new RuntimeException('Accepted a placement bound to another page instance.');
+}
 foreach ([
-    ['faq', '/catalog-multiple', 'btFaqEntries', 'description', '<p>Changed answer.</p>'],
-    ['youtube', '/catalog-multiple', 'btYouTube', 'videoURL', 'https://www.youtube.com/watch?v=Example0002'],
-    ['testimonial', '/catalog-multiple', 'btTestimonial', 'paragraph', 'Changed quote.'],
-] as [$type, $path, $table, $field, $replacement]) {
-    $page = Page::getByPath($path, 'ACTIVE');
-    $id = (int) $page->getCollectionID();
-    $rows = [$id => ['page' => $id, 'versionID' => (int) $page->getVersionID()]];
+    ['faq', 'btFaqEntries', 'description', '<p>Changed answer.</p>'],
+    ['youtube', 'btYouTube', 'videoURL', 'https://www.youtube.com/watch?v=Example0002'],
+    ['testimonial', 'btTestimonial', 'paragraph', 'Changed quote.'],
+] as [$type, $table, $field, $replacement]) {
+    // All three stock blocks belong to the same approved page and Main area.
     $window = new CatalogPlacements($rows);
-    $area = Area::get($page, 'Main');
-    $matches = array_filter($window->blocks($page, $area) ?? [], static fn($b) => $b->getBlockTypeHandle() === $type);
+    $placements = $window->blocks($page, $area);
+    if ($placements === null) {
+        throw new RuntimeException("Unexpected native fallback for $type.");
+    }
+    $matches = array_filter($placements, static fn($b) => $b->getBlockTypeHandle() === $type);
+    if (count($matches) !== 1) {
+        throw new RuntimeException("Expected one $type placement.");
+    }
     $block = reset($matches);
-    if (count($matches) !== 1 || (new CatalogPlacements($rows))->coreController($block) !== null) {
-        throw new RuntimeException('Unexpected core controller scope.');
+    if ((new CatalogPlacements($rows))->coreController($block) !== null) {
+        throw new RuntimeException("Shared $type controller between windows.");
     }
     $controller = $window->coreController($block);
     if (!$controller || $controller->getBlockObject() !== $block) {
