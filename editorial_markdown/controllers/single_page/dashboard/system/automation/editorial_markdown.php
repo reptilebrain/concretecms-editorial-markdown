@@ -18,6 +18,7 @@ use Concrete\Package\EditorialMarkdown\Src\ExportCollision;
 use Concrete\Package\EditorialMarkdown\Src\ExportStore;
 use Concrete\Package\EditorialMarkdown\Src\QueueAdministration;
 use Concrete\Package\EditorialMarkdown\Src\DashboardExport;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 defined('C5_EXECUTE') or die('Access Denied.');
@@ -260,7 +261,8 @@ final class EditorialMarkdown extends DashboardPageController
             || !$this->token->validate('editorial_markdown_review')) {
             throw new AccessDeniedHttpException();
         }
-        $this->view();
+        $batch = $this->post('batch') === '1';
+        $skipped = 0;
         $site = $this->app->make('site')->getDefault();
         $source = $this->app->make(ArticleSource::class);
         $items = [];
@@ -273,6 +275,9 @@ final class EditorialMarkdown extends DashboardPageController
         if (empty($settings['use_sitemap'])) {
             $query->andWhere('p.cID = :pilot')->setParameter('pilot', (int) ($settings['page_id'] ?? 0));
         }
+        // Match PageList's candidate count without loading the entire site.
+        $total = $after === 0 ? (int) (clone $query)->resetQueryParts(['groupBy', 'orderBy'])
+            ->select('COUNT(DISTINCT p.cID)')->execute()->fetchOne() : null;
         $rows = $query->setMaxResults(26)->execute()->fetchAllAssociative();
         foreach ($rows as $offset => $row) {
             if ($offset === 25) {
@@ -285,10 +290,12 @@ final class EditorialMarkdown extends DashboardPageController
                 if (!$page || $page->isError() || !$page->isActive() || $page->isAliasPageOrExternalLink()
                     || $page->isInTrash() || $page->isSystemPage() || $page->isMasterCollection()
                     || !$page->getVersionObject()?->isApprovedNow() || $page->getSite()?->getSiteID() !== $site->getSiteID()) {
+                    ++$skipped;
                     continue;
                 }
                 $path = ExportReader::canonicalPath($page->getCollectionPath(), $after, (int) $site->getSiteHomePageID());
                 if (!$path || $path === '/index') {
+                    ++$skipped;
                     continue;
                 }
                 $missing = $source->unsupportedBlocks($page, $path, $settings);
@@ -301,7 +308,15 @@ final class EditorialMarkdown extends DashboardPageController
                 ++$errors;
             }
         }
-        $this->set('review', compact('items', 'next', 'errors') + ['count' => min(count($rows), 25)]);
+        $review = compact('items', 'next', 'errors', 'skipped', 'total') + ['count' => min(count($rows), 25)];
+        if ($batch) {
+            $review['visitor'] = !$settings['enabled'] || !empty($settings['html_only'])
+                ? t('Markdown is off')
+                : (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant' ? t('Withheld by strict mode') : null);
+            return new JsonResponse($review, 200, ['Cache-Control' => 'private, no-store']);
+        }
+        $this->view();
+        $this->set('review', $review);
     }
 
     public function retry()

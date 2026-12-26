@@ -163,7 +163,11 @@ Page List uses the first batch of guest-visible entries and respects the name, d
 
 ## Check pages for unsupported blocks
 
-Open **Diagnostics → Blocks without Markdown support** and choose **Check pages**. This superuser report inspects up to 25 pages per request. Use **Check next pages** to continue or **Start over** to refresh. The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
+Open **Diagnostics → Blocks without Markdown support** and choose **Check next 25 pages** for one group or **Check all remaining** to continue automatically. **Pause** stops after the current group, including its visitor checks. Resume with either button. **Start over** clears the report. Keep this tab open. Reloading or leaving the page clears the results.
+
+This superuser report counts candidate pages at the start. Progress includes skipped pages and errors, which are listed separately. It counts pages with unsupported blocks once per page. The total can change if pages are added or removed during the review. Without JavaScript, each submission reports a single group.
+
+The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
 
 Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
 

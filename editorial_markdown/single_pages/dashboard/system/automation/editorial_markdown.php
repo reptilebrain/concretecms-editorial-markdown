@@ -216,48 +216,64 @@ $copy = static function (string $id, string $label): void {
 <details class="border rounded p-3" <?= $expanded ? 'open' : '' ?>>
     <summary class="h4"><?= t('Diagnostics') ?></summary>
     <h4 class="mt-3" id="block-review"><?= t('Blocks without Markdown support') ?></h4>
-    <p><?= t('Check up to 25 pages at a time using saved settings. The report lists affected pages and checks their Markdown as a signed-out visitor.') ?></p>
-    <?php if (isset($review)) { ?>
-        <p><?= t('Pages scanned: %d. Pages with unsupported blocks: %d.', $review['count'], count($review['items'])) ?></p>
-        <?php if ($review['errors']) { ?>
-            <p class="alert alert-warning"><?= t('Could not inspect %d pages.', $review['errors']) ?></p>
+    <p><?= t('Check pages in groups of 25 using saved settings. Affected pages are also checked as a signed-out visitor. Keep this tab open to retain your progress.') ?></p>
+    <div id="markdown-review">
+        <div data-progress hidden>
+            <strong><span data-reviewed>0</span> <?= t('of') ?> <span data-total>0</span> <?= t('pages reviewed') ?> (<span data-percent>0</span>%)</strong>
+            <progress class="w-100" max="100" value="0" aria-label="<?= h(t('Review progress')) ?>"></progress>
+            <p class="mb-1"><?= t('Last group') ?> <span data-range></span></p>
+            <dl class="row mt-2 mb-0">
+                <?php foreach (['remaining' => t('Pages remaining'), 'affected' => t('Pages with unsupported blocks'), 'skipped' => t('Skipped'), 'errors' => t('Errors')] as $key => $label) { ?>
+                    <div class="col-6 col-lg-3"><dt><?= h($label) ?></dt><dd data-<?= $key ?>>0</dd></div>
+                <?php } ?>
+            </dl>
+        </div>
+        <p role="status" data-review-status
+            data-working="<?= h(t('Checking pages…')) ?>" data-pausing="<?= h(t('Pausing after this group…')) ?>"
+            data-paused="<?= h(t('Paused. Continue when ready.')) ?>" data-complete="<?= h(t('Review complete.')) ?>"
+            data-failed="<?= h(t('Check interrupted. Try again or reload if your session expired.')) ?>"
+            data-warning="<?= h(t('Review complete with errors. Some pages could not be inspected.')) ?>"></p>
+        <?php if (isset($review)) { ?>
+            <p><?= t('This group of %d pages had %d affected pages, %d skipped and %d errors.', $review['count'], count($review['items']), $review['skipped'], $review['errors']) ?></p>
         <?php } ?>
-        <?php if ($review['items']) { ?>
-            <div class="table-responsive">
-                <table class="table" aria-labelledby="block-review" data-omission="<?= h(EditorialHtml::OMISSION) ?>"
-                    data-partial="<?= h(t('Partially converted')) ?>" data-unavailable="<?= h(t('Unavailable to visitors')) ?>"
-                    data-other="<?= h(t('No omission notice found')) ?>">
-                    <thead><tr><th><?= t('Page') ?></th><th><?= t('Unsupported blocks') ?></th><th><?= t('Markdown for visitors') ?></th></tr></thead>
-                    <tbody>
-                    <?php foreach ($review['items'] as $item) { ?>
-                        <tr>
-                            <td><?= h($item['name']) ?><br><small><?= h($item['path']) ?></small></td>
-                            <td>
-                                <?php foreach ($item['blocks'] as $handle => $name) { ?>
-                                    <div><?= h($name) ?> <code><?= h($handle) ?></code></div>
-                                <?php } ?>
-                            </td>
-                            <?php if (!$enabled || !$pagesEnabled) { ?>
-                                <td><?= t('Markdown is off') ?></td>
-                            <?php } elseif (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') { ?>
-                                <td><?= t('Withheld by strict mode') ?></td>
-                            <?php } else { ?>
-                                <td data-guest-check="<?= h($item['route']) ?>"><?= t('Not verified') ?></td>
+        <form method="post" class="d-flex flex-wrap gap-2 mb-3" action="<?= h($view->action('review')) ?>#block-review">
+            <?php $token->output('editorial_markdown_review'); ?>
+            <?php if (!isset($review) || $review['next']) { ?>
+                <button type="submit" class="btn btn-primary" name="boundary" value="<?= (int) ($review['next'] ?? 0) ?>"><?= t('Check next 25 pages') ?></button>
+            <?php } ?>
+            <?php if (!isset($review)) { ?>
+                <button type="button" class="btn btn-outline-primary" hidden data-all><?= t('Check all remaining') ?></button>
+                <button type="button" class="btn btn-outline-primary" hidden data-pause><?= t('Pause') ?></button>
+            <?php } ?>
+            <button type="submit" class="btn btn-outline-secondary" name="boundary" value="0" data-reset <?= isset($review) ? '' : 'hidden' ?>><?= t('Start over') ?></button>
+        </form>
+        <div class="table-responsive" data-results <?= empty($review['items']) ? 'hidden' : '' ?>>
+            <table class="table" aria-labelledby="block-review" data-unverified="<?= h(t('Not verified')) ?>" data-omission="<?= h(EditorialHtml::OMISSION) ?>"
+                data-partial="<?= h(t('Partially converted')) ?>" data-unavailable="<?= h(t('Unavailable to visitors')) ?>"
+                data-other="<?= h(t('No omission notice found')) ?>">
+                <thead><tr><th><?= t('Page') ?></th><th><?= t('Unsupported blocks') ?></th><th><?= t('Markdown for visitors') ?></th></tr></thead>
+                <tbody>
+                <?php foreach ($review['items'] ?? [] as $item) { ?>
+                    <tr>
+                        <td><?= h($item['name']) ?><br><small><?= h($item['path']) ?></small></td>
+                        <td>
+                            <?php foreach ($item['blocks'] as $handle => $name) { ?>
+                                <div><?= h($name) ?> <code><?= h($handle) ?></code></div>
                             <?php } ?>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php } ?>
-    <?php } ?>
-    <form method="post" action="<?= h($view->action('review')) ?>#block-review">
-        <?php $token->output('editorial_markdown_review'); ?>
-        <?php if (!empty($review['next'])) { ?>
-            <button type="submit" class="btn btn-primary" name="boundary" value="<?= (int) $review['next'] ?>"><?= t('Check next pages') ?></button>
-        <?php } ?>
-        <button type="submit" class="btn btn-outline-secondary" name="boundary" value="0"><?= isset($review) ? t('Start over') : t('Check pages') ?></button>
-    </form>
+                        </td>
+                        <?php if (!$enabled || !$pagesEnabled) { ?>
+                            <td><?= t('Markdown is off') ?></td>
+                        <?php } elseif (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') { ?>
+                            <td><?= t('Withheld by strict mode') ?></td>
+                        <?php } else { ?>
+                            <td data-guest-check="<?= h($item['route']) ?>"><?= t('Not verified') ?></td>
+                        <?php } ?>
+                    </tr>
+                <?php } ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
     <h4 class="mt-3"><?= t('Installation checks') ?></h4>
     <ul>
         <?php foreach ($checks as $label => $ok) { ?>

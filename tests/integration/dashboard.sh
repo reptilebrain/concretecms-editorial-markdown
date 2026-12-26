@@ -184,7 +184,18 @@ check_block_report() {
     ui "$settings/review" --data-urlencode "ccm_token=$token" -d boundary=0
     grep -Fq '<code>html</code>' "$page"
     grep -Fq '<small>/second</small>' "$page"
+    grep -Fq 'data-review-status' "$page"
+    grep -Fq 'data-progress' "$page"
     grep -Fq "$1" "$page"
+    ui "$settings/review" --data-urlencode "ccm_token=$token" -d batch=1 -d boundary=0
+    php -r '
+        $group = json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+        if ($group["count"] !== min(25, $group["total"]) || $group["errors"] !== 0
+            || ($group["next"] !== null) !== ($group["total"] > 25)
+            || !in_array("/second", array_column($group["items"], "path"), true)) {
+            exit(1);
+        }
+    ' "$page"
 }
 test "$(curl -sS -b "$jar" -o /dev/null -w '%{http_code}' "$settings/review" -d boundary=0)" = 403
 fixture dashboard-unsupported
