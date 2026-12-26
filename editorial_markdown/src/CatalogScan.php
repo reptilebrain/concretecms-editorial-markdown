@@ -66,7 +66,8 @@ final class CatalogScan
             $query->andWhere('p.cID IN (:ids)')->setParameter('ids', $selected, Connection::PARAM_INT_ARRAY);
         }
         $store = app(ExportReader::class);
-        $frontBudget = !empty($params['tree']) ? 51 : 26;
+        // The extra row only indicates whether this branch or list continues.
+        $frontBudget = (!empty($params['tree']) ? TreeIndex::CANDIDATES : 25) + 1;
         $budget = $selected === null ? ($front ? $frontBudget : 250) : count($selected);
         // The FPM guest must build its own path map. Keep oversized selections on the ordinary reader.
         $guestWindow = !$grouped && PHP_SAPI === 'fpm-fcgi' && $budget <= 50;

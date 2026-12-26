@@ -12,6 +12,8 @@ defined('C5_EXECUTE') or die('Access Denied.');
 
 final class TreeIndex
 {
+    public const CANDIDATES = 50;
+
     private const BRANCH = '~^(?:@|[a-z0-9_-]+(?:/[a-z0-9_-]+){0,7})$~D';
 
     public static function respond(Request $request, array $settings, string $query): Response
@@ -44,7 +46,7 @@ final class TreeIndex
         if ($after === null) {
             return Catalog::response($request, 400);
         }
-        $params = ['tree' => true, 'limit' => 50, 'parent' => $parent];
+        $params = ['tree' => true, 'limit' => self::CANDIDATES, 'parent' => $parent];
         [$items, $last, $more] = CatalogScan::verified($params, $after, front: true);
         $trail = self::trail($parent, $home);
         if (!$trail || self::branch($trail[$parent]) !== $branch) {
@@ -107,7 +109,7 @@ final class TreeIndex
         if (!isset($ids[$home])) {
             return [];
         }
-        [$verified] = CatalogScan::verified(['tree' => true, 'trail' => array_values($ids), 'limit' => 50], 0, front: true);
+        [$verified] = CatalogScan::verified(['tree' => true, 'trail' => array_values($ids), 'limit' => self::CANDIDATES], 0, front: true);
         $trail = [];
         $previous = null;
         foreach (array_reverse($ids) as $id) {

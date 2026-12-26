@@ -184,7 +184,10 @@ determines the hierarchy. Menus and Page List blocks do not change it.
 The home page and each ancestor must have a current guest-visible export.
 If any is missing, the branch returns 404. A child with independent permissions
 can still have its own public Markdown document. Branches support up to eight
-path segments. Each request checks up to 50 child candidates in page ID order.
+path segments. Each branch automatically groups its children in page ID order, with up to 50
+candidates per response. For example, 51 eligible children give two groups of 50
+and 1. Guest checks can shorten either group. A continuation stays in its own
+branch and repeats the breadcrumb trail.
 Follow **Next pages** even when a batch is empty. The continuation expires after
 15 minutes and only works for that branch and configuration. Configure any
 shared proxy to respect no-store and preserve the query string.
