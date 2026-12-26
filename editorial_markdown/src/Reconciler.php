@@ -50,7 +50,7 @@ final class Reconciler
                     : null;
                 $md = $path === '/' ? '/index.md' : $path . '.md';
                 if ($row && $row['ready']) {
-                    $changed = $path === null || $store->verified($last, $md, $row) === null;
+                    $changed = $path === null || $store->verified($last, $md, $row, requireCurrent: true) === null;
                 } else {
                     $data = $path === null ? null : $store->current($md);
                     $changed = $data && (int) $data['id'] === $last;

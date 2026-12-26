@@ -132,6 +132,33 @@ namespace Concrete\Core\Block\View {
 }
 
 namespace Concrete\Core\Page {
+    final class PageList
+    {
+        public int $limit = 0;
+        public array $checked = [];
+
+        public function getQueryObject(): self
+        {
+            return $this;
+        }
+
+        public function setMaxResults(int $limit): void
+        {
+            $this->limit = $limit;
+        }
+
+        public function executeGetResults(): array
+        {
+            return array_slice([7, 3, 5, 2, 1], 0, $this->limit);
+        }
+
+        public function getResult(int $id): ?object
+        {
+            $this->checked[] = $id;
+            return $id === 3 ? null : (object) ['id' => $id];
+        }
+    }
+
     final class Page
     {
         public function __construct(private string $attribute = '', private int $owner = 7) {}
@@ -169,6 +196,7 @@ namespace {
     use Concrete\Core\Block\Block;
     use Concrete\Core\Database\Connection\Connection;
     use Concrete\Core\Page\Page;
+    use Concrete\Core\Page\PageList;
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
@@ -176,7 +204,10 @@ namespace {
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
     use Concrete\Package\EditorialMarkdown\Src\ExportReader;
+    use Concrete\Package\EditorialMarkdown\Src\PageListConverter;
+    use Concrete\Package\EditorialMarkdown\Src\PreviousExport;
     use Concrete\Package\EditorialMarkdown\Src\StaticHtmlConverter;
+    use Concrete\Package\EditorialMarkdown\Src\TreeIndex;
 
     if ($argc > 2) {
         fwrite(STDERR, "Usage: php tests/editorial-output.php [/path/to/Concrete/vendor/autoload.php]\n");
@@ -189,11 +220,39 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/DirectCatalog.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/TreeIndex.php';
     require dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialFileUnavailable.php';
     require dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php';
 
     require dirname(__DIR__) . '/editorial_markdown/src/ExportReader.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/ExportStore.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/PreviousExport.php';
+    $legacy = [
+        ['html_only' => true], ['title' => 'Optics', 'url' => '/optics', 'version' => 3],
+        ['faq' => '7fde97a01a6b70901663ccb406a61493bb29cd3629e5d2f41b5be44dad2885f7',
+            'page_list' => '8e74335c04f1b645d447bd0fb3308468c28ea9b51cfe371daceb1d6f61433ec3', 'custom' => 'adapter'],
+        '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8', 'renderer',
+        '789c5b211ba88008bc9abcc4de9b48640668397a16a43dbf7ad6d06d832a3f17', 'lock',
+    ];
+    $fingerprint = hash('sha256', serialize($legacy));
+    $digest = hash('sha256', json_encode(['Optics', '/optics'], JSON_THROW_ON_ERROR));
+    $live = $legacy;
+    $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
+    assertEditorialOutput(PreviousExport::matches($live, $fingerprint, $digest), 'Unchanged export lost during upgrade.');
+    assertEditorialOutput(!PreviousExport::matches($live, $fingerprint, str_repeat('0', 64)), 'Changed body accepted.');
+    foreach ([0, 1, 2, 4, 6] as $i) {
+        $modified = $live;
+        if ($i < 3) {
+            $modified[$i][['enabled', 'version', 'custom'][$i]] = 'different';
+        } else {
+            $modified[$i] = 'different';
+        }
+        assertEditorialOutput(!PreviousExport::matches($modified, $fingerprint, $digest), 'Changed export inputs accepted.');
+    }
+
     foreach ([null, '', '/'] as $root) {
         assertEditorialOutput(ExportReader::canonicalPath($root, 42, 42) === '/', 'Missing home export');
         assertEditorialOutput(ExportReader::canonicalPath($root, 7, 42) === null, 'Unexpected root alias');
@@ -212,8 +271,24 @@ namespace {
         }
     }
 
-    function app(string $class): UserInfoRepository|Connection
+    final class TreeRoutingConfig
     {
+        public static bool $pretty = true;
+
+        public function get(string $key): bool
+        {
+            if ($key !== 'concrete.seo.url_rewriting') {
+                throw new LogicException('Unexpected routing setting.');
+            }
+            return self::$pretty;
+        }
+    }
+
+    function app(string $class): UserInfoRepository|Connection|TreeRoutingConfig
+    {
+        if ($class === 'config') {
+            return new TreeRoutingConfig();
+        }
         if ($class === Connection::class) {
             return new Connection();
         }
@@ -408,6 +483,57 @@ namespace {
     } finally {
         Checker::$allowed = true;
     }
+
+    $treeUrl = 'https://example.test/llms-index.txt?tree=@';
+    assertEditorialOutput(TreeIndex::entry($treeUrl) === '- [Browse by section](' . $treeUrl
+        . '): Follow Explore into a section, Next pages for more results, and page titles to read Markdown.', 'Invalid tree discovery link.');
+    assertEditorialOutput(TreeIndex::description("<p>Åäö</p>\n\t  [shop](bad)") === 'Åäö \\[shop\\](bad)', 'Unsafe section description.');
+    assertEditorialOutput(TreeIndex::description(str_repeat('字', 141)) === str_repeat('字', 139) . '…', 'Incorrect section length.');
+    assertEditorialOutput(TreeIndex::description('   ') === '', 'Empty section description.');
+    $treeSettings = ['enabled' => true, 'text_index' => true, 'index_path' => '/llms-index.txt', 'catalog_key' => str_repeat('a', 64)];
+    foreach ([
+        ['enabled' => false], ['text_index' => false], ['html_only' => true],
+        ['catalog_key' => ''], ['index_path' => '/llms.txt'], ['index_path' => '/prior-index.txt'],
+    ] as $disabled) {
+        assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $disabled + $treeSettings) === null, 'Unavailable section link.');
+    }
+    foreach (['', 'https://example.test/path', 'https://user@example.test', 'https://example.test?x=1'] as $origin) {
+        assertEditorialOutput(TreeIndex::rootUrl($origin, $treeSettings) === null, 'Invalid discovery origin.');
+    }
+    TreeRoutingConfig::$pretty = false;
+    assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $treeSettings) === null, 'Pretty URLs must be enabled.');
+    TreeRoutingConfig::$pretty = true;
+    $expectedRoot = extension_loaded('sodium') ? $treeUrl : null;
+    assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $treeSettings) === $expectedRoot, 'Tree discovery requires no JSON listing.');
+    $branch = new ReflectionMethod(TreeIndex::class, 'branch');
+    foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
+        '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {
+        assertEditorialOutput($branch->invoke(null, ['url' => 'https://example.test' . $path]) === $expected, 'Invalid tree path.');
+    }
+    if (extension_loaded('sodium')) {
+        $resume = new ReflectionMethod(TreeIndex::class, 'resume');
+        $key = random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $cursor = static function (int $expiry) use ($key): string {
+            $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+            $payload = json_encode(['branch', $expiry, 51], JSON_THROW_ON_ERROR);
+            return sodium_bin2base64($nonce . sodium_crypto_secretbox($payload, $nonce, $key), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+        };
+        $valid = $cursor(time() + 60);
+        assertEditorialOutput($resume->invoke(null, $valid, 'branch', $key) === 51, 'Lost tree position.');
+        assertEditorialOutput($resume->invoke(null, $valid, 'other', $key) === null, 'Cross-branch cursor accepted.');
+        foreach (['', 'broken', $cursor(time() - 1), $valid . '&tree=@'] as $invalid) {
+            assertEditorialOutput($resume->invoke(null, $invalid, 'branch', $key) === null, 'Invalid tree cursor accepted.');
+        }
+    }
+
+    $firstPage = new ReflectionMethod(PageListConverter::class, 'firstPage');
+    $list = new PageList();
+    $matches = $firstPage->invoke(new PageListConverter(), $list, 3);
+    assertEditorialOutput($list->limit === 1000, 'Keep the permissioned pagination candidate limit.');
+    assertEditorialOutput(array_column($matches, 'id') === [7, 5, 2], 'Skip denied pages and preserve Core order.');
+    assertEditorialOutput($list->checked === [7, 3, 5, 2], 'Stop after the last visible match.');
+    $matches = $firstPage->invoke(new PageListConverter(), new PageList(), 10);
+    assertEditorialOutput(array_column($matches, 'id') === [7, 5, 2, 1], 'Keep partial pages at the end of the list.');
 
     $pageList = new Block($core . '/blocks/page_list/view.php', 'page_list', (object) ['orderBy' => 'random']);
     assertEditorialOutput($lookup->invoke($source, $pageList, 'page_list', []) === null, 'Random lists require a custom converter.');

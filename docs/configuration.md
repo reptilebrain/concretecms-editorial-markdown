@@ -163,8 +163,55 @@ Page List uses the first batch of guest-visible entries and respects the name, d
 
 ## Check pages for unsupported blocks
 
-Open **Diagnostics → Blocks without Markdown support** and choose **Check pages**. This superuser report inspects up to 25 pages per request. Use **Check next pages** to continue or **Start over** to refresh. The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
+Open **Diagnostics → Blocks without Markdown support** and choose **Check next 25 pages** for one group or **Check all remaining** to continue automatically. **Pause** stops after the current group, including its visitor checks. Resume with either button. **Start over** clears the report. Keep this tab open. Reloading or leaving the page clears the results.
+
+This superuser report counts candidate pages at the start. Progress includes skipped pages and errors, which are listed separately. It counts pages with unsupported blocks once per page. The total can change if pages are added or removed during the review. Without JavaScript, each submission reports a single group.
+
+The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
 
 Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
 
 The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.
+
+## Experimental tree index
+
+With incremental delivery, guest Markdown pages and the text index enabled, try
+`/llms-index.txt?tree=@` on a test site. This requires Pretty URLs, the default
+index path, a canonical site URL, a catalogue key and PHP Sodium. The regular
+`/llms-index.txt` still returns the complete index.
+
+In Dashboard, select **Update changed pages only**, enable Markdown pages and the
+website content index, and set its address to `/llms-index.txt`. Save, run a
+complete scan and open **Your links → Browse by section** as a guest. The JSON
+list can stay off.
+
+If you maintain `/llms.txt`, copy **Section index entry for /llms.txt** into
+your file. Keep the complete index entry if you want to offer both. If the
+address is free, you can instead select **Publish links to both indexes at
+/llms.txt** and save. This optional response is generated on demand. No file
+is created or edited. Uncheck the option to stop serving it. Leave it off
+if a proxy handles the address. Test both links in a signed-out window.
+
+Follow **Explore** to browse the direct children of a page, or **Read page** to
+open its Markdown. For example, `/llms-index.txt?tree=products/cameras` shows
+the path from the home page to Cameras and lists its children. The site tree
+determines the hierarchy. Menus and Page List blocks do not change it.
+
+A title links to its Markdown document. **Explore** appears only after a child
+passes both guest checks. For a useful preview, give each section a short page
+description in Concrete. The index uses up to 140 characters of plain text.
+The extra check considers up to 50 child candidates shared across the current
+group. If no public child is confirmed within that budget, the section link
+may be missing even when public pages exist further down. Every section includes the same **Complete index** link for exhaustive discovery. The section URL still checks access on every
+request.
+
+The home page and each ancestor must have a current guest-visible export.
+If any is missing, the branch returns 404. A child with independent permissions
+can still have its own public Markdown document. Branches support up to eight
+path segments. Each branch automatically groups its children in page ID order, with up to 50
+candidates per response. For example, 51 eligible children give two groups of 50
+and 1. Guest checks can shorten either group. A continuation stays in its own
+branch and repeats the breadcrumb trail.
+Follow **Next pages** even when a batch is empty. The continuation expires after
+15 minutes and only works for that branch and configuration. Configure any
+shared proxy to respect no-store and preserve the query string.

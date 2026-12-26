@@ -195,13 +195,15 @@ final class ExportStore
         foreach ($candidates as $export => [$entry, $body]) {
             try {
                 $selection = $this->source->exportSettings($export, $settings);
-                $source = $selection ? $this->source->read($selection) : null;
+                $source = $selection ? $this->source->read($selection, published: [
+                    'fingerprint' => $entry['fingerprint'], 'digest' => $entry['hash'],
+                ]) : null;
             } catch (\Throwable $error) {
                 $cacheable = false;
                 app('log')->warning('Editorial Markdown withheld ' . $export . ': ' . $error->getMessage());
                 continue;
             }
-            if (!$source || $source['fingerprint'] !== $entry['fingerprint']) {
+            if (!$source || $source['title'] !== $entry['title'] || $source['url'] !== $entry['url']) {
                 continue;
             }
             if (!$isIndex) {
@@ -230,9 +232,11 @@ final class ExportStore
         $pages = [];
         $after = 0;
         try {
+            // Reserve one slot for the lookahead within the 50-ID FPM path window.
+            $limit = GuestVerifier::backend() === 'fpm' ? 49 : 25;
             do {
                 // Consume the lookahead row too. The cursor advances even across withheld pages.
-                [$items, $after, $more] = CatalogScan::verified(['limit' => 25], $after);
+                [$items, $after, $more] = CatalogScan::verified(['limit' => $limit], $after);
                 foreach ($items as $item) {
                     $pages[parse_url($item['markdown'], PHP_URL_PATH)] = $item;
                 }

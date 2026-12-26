@@ -30,6 +30,8 @@ final class ArticleSource
     public const SELECTION_OPTIONS = ['Automatic', self::INCLUDE, self::EXCLUDE];
     public const LEGACY_OPTIONS = ['Automatisk' => 'Automatic', 'Inkludera' => self::INCLUDE, 'Exkludera' => self::EXCLUDE];
 
+    private ?CatalogPlacements $placements = null;
+    private ?SelectionCheck $windowAttributes = null;
     private bool $scanning = false;
     private ?array $checkedIndex = null;
 
@@ -67,10 +69,15 @@ final class ArticleSource
     }
 
     // One bounded window. Never publish from this reader.
-    public function forScan(array $ids = []): self
-    {
+    public function forScan(
+        array $ids = [],
+        ?SelectionCheck $attributes = null,
+        ?CatalogPlacements $placements = null,
+    ): self {
         $reader = clone $this;
         $reader->scanning = true;
+        $reader->windowAttributes = $attributes;
+        $reader->placements = $placements;
         $reader->checkedIndex = null;
         $reader->catalogPaths = [];
         if ($ids) {
@@ -89,6 +96,21 @@ final class ArticleSource
             );
         }
         return $reader;
+    }
+
+    // A rename or a new CMS-owned route during verification invalidates the window.
+    public function assertScanPathsCurrent(array $ids): void
+    {
+        if (!$this->scanning || $this->changedDiscoveryPages($this->forScan($ids))) {
+            throw new \RuntimeException('Catalog paths changed during verification.');
+        }
+        if ($this->checkedIndex !== null) {
+            [$path, $origin] = $this->checkedIndex;
+            if (app(Connection::class)->fetchOne('SELECT 1 FROM PagePaths WHERE cPath = ? LIMIT 1', [$path])) {
+                throw new ExportCollision('Index path changed during verification.');
+            }
+            $this->checkCollision($path, $origin);
+        }
     }
 
     public function settings(): array
@@ -160,7 +182,8 @@ final class ArticleSource
 
     private function isSelected(Page $page, array $settings): bool
     {
-        $mode = (string) $page->getAttribute($this->definitions[self::SELECTION_ATTRIBUTE] ?? self::SELECTION_ATTRIBUTE);
+        $mode = $this->windowAttributes?->missing($page, self::SELECTION_ATTRIBUTE)
+            ? '' : (string) $page->getAttribute($this->definitions[self::SELECTION_ATTRIBUTE] ?? self::SELECTION_ATTRIBUTE);
         $mode = self::LEGACY_OPTIONS[$mode] ?? $mode;
         if ($mode === self::EXCLUDE) {
             return false;
@@ -172,8 +195,12 @@ final class ArticleSource
     }
 
     /** @return array|null Null means this article is no longer eligible. */
-    public function read(?array $settings = null, bool $discovery = false, ?SelectionCheck $selection = null): ?array
-    {
+    public function read(
+        ?array $settings = null,
+        bool $discovery = false,
+        ?SelectionCheck $selection = null,
+        ?array $published = null,
+    ): ?array {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
             throw new \RuntimeException('Export requires an enabled pilot and an anonymous context.');
@@ -258,9 +285,14 @@ final class ArticleSource
             'blocks' => $inputs,
             'files' => $parser->files(),
         ];
-        $fingerprint = hash('sha256', serialize([$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
+        $inputsForHash = [$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
             hash_file('sha256', __DIR__ . '/EditorialHtml.php'), hash_file('sha256', __DIR__ . '/ExportStore.php'),
-            hash_file('sha256', $settings['dependency_lock'])]));
+            hash_file('sha256', $settings['dependency_lock'])];
+        $fingerprint = hash('sha256', serialize($inputsForHash));
+        if ($published !== null && $published['fingerprint'] !== $fingerprint
+            && !PreviousExport::matches($inputsForHash, $published['fingerprint'], $published['digest'])) {
+            return null;
+        }
         return $data + ['fingerprint' => $fingerprint];
     }
 
@@ -297,7 +329,11 @@ final class ArticleSource
             return null;
         }
         if ($type === 'html') {
-            return StaticHtmlConverter::fromHtml((string) $block->getController()->content);
+            $controller = $this->scanning ? $this->placements?->htmlController($block) : null;
+            if ($controller !== null) {
+                $controller->setAreaObject($block->getBlockAreaObject());
+            }
+            return StaticHtmlConverter::fromHtml((string) ($controller ?? $block->getController())->content);
         }
         if ($type === 'page_list' && $block->getController()->orderBy === 'random') {
             return null;
@@ -372,7 +408,10 @@ final class ArticleSource
         if ($depth > 8 || $area->isGlobalArea() || !(new Checker($area))->canViewArea()) {
             return false;
         }
-        foreach ($area->getAreaBlocksArray($page) as $block) {
+        $blocks = $depth === 0
+            ? $this->placements?->blocks($page, $area, $settings['block_converters'] ?? [])
+            : null;
+        foreach ($blocks ?? $area->getAreaBlocksArray($page) as $block) {
             $block->setBlockAreaObject($area);
             if (!(new Checker($block))->canViewBlock()) {
                 return false;
@@ -395,7 +434,8 @@ final class ArticleSource
                 continue;
             }
             if ($type === 'content') {
-                $html = $parser->content((string) $this->controllerFor($block, $type, $area)->content);
+                $body = $this->placements?->content($block) ?? (string) $this->controllerFor($block, $type, $area)->content;
+                $html = $parser->content($body);
             } elseif ($type === 'image') {
                 $html = $parser->imageBlock($this->controllerFor($block, $type, $area));
             } else {
@@ -421,7 +461,10 @@ final class ArticleSource
                 } else {
                     $class = $converter::class;
                 }
-                $html = $converter->convert($block, $parser);
+                $html = $this->scanning && $converter instanceof CoreBlockConverter
+                    && !array_key_exists($type, $settings['block_converters'] ?? [])
+                    ? $converter->convert($block, $parser, $this->placements)
+                    : $converter->convert($block, $parser);
                 $adapterHashes[$type] = hash_file('sha256', (new \ReflectionClass($class))->getFileName());
             }
             if ($html !== '') {

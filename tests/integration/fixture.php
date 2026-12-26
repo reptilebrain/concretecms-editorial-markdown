@@ -51,6 +51,12 @@ $selections = $action === 'before-upgrade'
     ? ['automatic' => 'Automatisk', 'included' => 'Inkludera', 'excluded' => 'Exkludera']
     : ['automatic' => 'Automatic', 'included' => 'Include', 'excluded' => 'Exclude'];
 $db = app(\Concrete\Core\Database\Connection\Connection::class);
+if (in_array($action, ['tree-deny-leaf', 'tree-restore-leaf', 'tree-deny-parent', 'tree-restore-parent'], true)) {
+    $treeLeaf = str_ends_with($action, '-leaf');
+    $action = str_contains($action, '-deny-') ? 'deny' : 'restore';
+} elseif (str_starts_with($action, 'tree-')) {
+    return require __DIR__ . '/tree.php';
+}
 if (in_array($action, ['clean-install', 'reinstalled', 'uninstalled', 'after-upgrade', 'before-upgrade'], true)) {
     $expected = in_array($action, ['uninstalled', 'before-upgrade'], true) ? 0 : 5;
     $tables = $db->fetchFirstColumn("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
@@ -273,6 +279,33 @@ if ($action === 'dashboard-pretty') {
     app('config')->save('concrete.seo.url_rewriting', true);
     return 0;
 }
+if ($action === 'catalog-seed') {
+    $home = Page::getByID($site->getSiteHomePageID());
+    $page = $home->add(Type::getByHandle('page'), ['cName' => 'Catalog fixture', 'cHandle' => 'catalog-fixture'], Template::getByHandle('full'));
+    $page->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Catalog probe sample.</p>']);
+    $page->getVersionObject()->approve();
+    $multi = $home->add(Type::getByHandle('page'), ['cName' => 'Multiple placements', 'cHandle' => 'catalog-multiple'], Template::getByHandle('full'));
+    foreach (['First', 'Second', 'Third'] as $label) {
+        $multi->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => "<p>$label placement.</p>"]);
+    }
+    $multi->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static HTML placement.</p>']);
+    $multi->addBlock(BlockType::getByHandle('faq'), 'Main', [
+        'sortOrder' => [0], 'title' => ['Delivery?'], 'linkTitle' => ['Delivery'], 'description' => ['<p>Ten days.</p>'],
+    ]);
+    $multi->addBlock(BlockType::getByHandle('youtube'), 'Main', [
+        'videoURL' => 'https://www.youtube.com/watch?v=Example0001', 'title' => 'Assembly',
+    ]);
+    $multi->addBlock(BlockType::getByHandle('testimonial'), 'Main', [
+        'name' => 'Alex', 'paragraph' => 'Easy assembly.',
+    ]);
+    $multi->getVersionObject()->approve();
+    return 0;
+}
+if ($action === 'catalog-clean') {
+    Page::getByPath('/catalog-multiple')->delete();
+    Page::getByPath('/catalog-fixture')->delete();
+    return 0;
+}
 if ($action === 'dashboard-seed') {
     app('config')->save('concrete.permissions.model', 'advanced');
     app('config')->save('concrete.seo.url_rewriting', false);
@@ -380,7 +413,12 @@ if (in_array($action, ['dashboard-deny', 'dashboard-grant'], true)) {
     $target = 'Example';
     $action = $action === 'dashboard-deny' ? 'deny' : 'restore';
 }
-$page = Page::getByPath('/' . strtolower($target), 'RECENT');
+$targetPath = '/' . strtolower($target);
+if (isset($treeLeaf)) {
+    $target = $treeLeaf ? 'Lens 51' : 'Optics';
+    $targetPath = $treeLeaf ? '/optics/lens-51' : '/optics';
+}
+$page = Page::getByPath($targetPath, 'RECENT');
 if ($page->isError() || $page->getCollectionName() !== $target) {
     throw new RuntimeException('Expected the revocation fixture page.');
 }
