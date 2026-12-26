@@ -4,6 +4,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.6.0 - Release candidate
+
+### Added
+
+- Browse incremental exports by section with breadcrumbs, short descriptions and continuation links for groups of 50 candidates. A complete index remains available.
+- Optionally publish links to both indexes at an unused `/llms.txt` address.
+- Track and pause the Dashboard review of pages with unsupported blocks.
+
+### Changed
+
+- Group page, attribute and block lookups within each guest verification pass. Limit eligible numbered Page List queries to the first visible page of results.
+- Recheck unchanged 0.5.2 exports during the transition to the new fingerprint format.
+
 ## 0.5.2 - 2026-12-24
 
 ### Changed

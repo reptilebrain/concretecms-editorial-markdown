@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.6.0
+
+Upgrade from 0.5.2 with a running web server. Check that unchanged exports work before the next worker run and that guest revocation takes effect immediately in both export modes. Verify that reconciliation renews the fingerprint without changing the document. Check the first 50 candidates, the next page, a hidden parent, an empty first group and the link to the complete index. Verify that an existing `llms.txt` stays intact. Check Dashboard review progress, pause, resume and reset on desktop and mobile.
+
 ## 0.5.2
 
 Verify that changing a page selection without replacing its page version updates the on-demand document, text index and JSON list. Check that temporary request cache cleanup preserves the outer cache and that either preloaded group entry prevents partial writes. Repeat guest revocation and restoration checks with CLI and PHP-FPM.
