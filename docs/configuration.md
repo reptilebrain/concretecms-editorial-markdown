@@ -176,6 +176,18 @@ With incremental delivery, guest Markdown pages and the text index enabled, try
 index path, a canonical site URL, a catalogue key and PHP Sodium. The regular
 `/llms-index.txt` still returns the complete index.
 
+In Dashboard, select **Update changed pages only**, enable Markdown pages and the
+website content index, and set its address to `/llms-index.txt`. Save, run a
+complete scan and open **Your links → Browse by section** as a guest. The JSON
+list can stay off.
+
+If you maintain `/llms.txt`, copy **Section index entry for /llms.txt** into
+your file. Keep the complete index entry if you want to offer both. If the
+address is free, you can instead select **Publish links to both indexes at
+/llms.txt** and save. This optional response is generated on demand. No file
+is created or edited. Uncheck the option to stop serving it. Leave it off
+if a proxy handles the address. Test both links in a signed-out window.
+
 Follow **Explore** to browse the direct children of a page, or **Read page** to
 open its Markdown. For example, `/llms-index.txt?tree=products/cameras` shows
 the path from the home page to Cameras and lists its children. The site tree

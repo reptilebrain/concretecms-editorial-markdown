@@ -92,6 +92,10 @@ for backend in cli fpm; do
     save_mode incremental "$backend"
     if grep -Eq 'Export text index now|Queue a text index rebuild' "$page"; then exit 1; fi
     grep -q 'id="markdown-queue"' "$page"
+    grep -Fq "href=\"$origin/llms-index.txt?tree=@\"" "$page"
+    grep -Fq 'data-markdown-copy="markdown-tree-link"' "$page"
+    if grep -Fq 'name="tree_discovery"' "$page"; then exit 1; fi
+    test "$(cat llms.txt)" = 'Existing text'
     concrete task:export-editorial-markdown --incremental
     curl -fsS "$origin/example.md" | grep -q 'Dashboard sample.'
     curl -fsS "$origin/markdown/pages" | grep -q 'Second'

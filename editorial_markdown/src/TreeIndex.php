@@ -16,6 +16,23 @@ final class TreeIndex
 
     private const BRANCH = '~^(?:@|[a-z0-9_-]+(?:/[a-z0-9_-]+){0,7})$~D';
 
+    public static function rootUrl(string $origin, array $settings): ?string
+    {
+        if (empty($settings['enabled']) || !empty($settings['html_only']) || !($settings['text_index'] ?? true)
+            || ($settings['index_path'] ?? null) !== DirectCatalog::INDEX
+            || !extension_loaded('sodium') || !preg_match('/^[a-f0-9]{64}$/D', $settings['catalog_key'] ?? '')
+            || !filter_var($origin, FILTER_VALIDATE_URL) || !preg_match('~^https?://[a-z0-9.\[\]:_-]+$~iD', $origin)
+            || DirectCatalog::route(DirectCatalog::INDEX) !== DirectCatalog::INDEX) {
+            return null;
+        }
+        return $origin . DirectCatalog::INDEX . '?tree=@';
+    }
+
+    public static function entry(string $url): string
+    {
+        return '- [Browse by section](' . $url . '): Follow breadcrumbs and links to public Markdown pages.';
+    }
+
     public static function respond(Request $request, array $settings, string $query): Response
     {
         $site = app('site')->getDefault();

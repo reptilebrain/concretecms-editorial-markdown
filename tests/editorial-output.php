@@ -441,6 +441,9 @@ namespace {
         Checker::$allowed = true;
     }
 
+    $treeUrl = 'https://example.test/llms-index.txt?tree=@';
+    assertEditorialOutput(TreeIndex::entry($treeUrl) === '- [Browse by section](' . $treeUrl
+        . '): Follow breadcrumbs and links to public Markdown pages.', 'Invalid tree discovery link.');
     $branch = new ReflectionMethod(TreeIndex::class, 'branch');
     foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
         '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {

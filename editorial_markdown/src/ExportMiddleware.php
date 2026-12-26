@@ -25,6 +25,30 @@ final class ExportMiddleware implements MiddlewareInterface
         $pages = empty($settings['html_only']);
         $index = $settings['text_index'] ?? !$direct;
         $query = (string) $request->server->get('QUERY_STRING');
+        if (!$direct && $path === '/llms.txt' && ($settings['index_path'] ?? null) === DirectCatalog::INDEX
+            && app('config/database')->get('editorial_markdown::delivery.tree_discovery', false)
+            && app('config/database')->get('editorial_markdown::delivery.incremental', false)) {
+            try {
+                $origin = rtrim((string) app('site')->getDefault()->getSiteCanonicalURL(), '/');
+                $this->source->checkCollision($path, $origin);
+                $this->source->checkCollision(DirectCatalog::INDEX, $origin);
+                $root = TreeIndex::rootUrl($origin, $settings);
+                if (!$root || $request->getSchemeAndHttpHost() !== $origin || $request->getRequestUri() !== $path
+                    || !in_array($request->getMethod(), ['GET', 'HEAD'], true)
+                    || $request->headers->has('Authorization') || app(User::class)->isRegistered()) {
+                    return Catalog::response($request, 404, '');
+                }
+                $body = "# Website index\n\n" . TreeIndex::entry($root) . "\n"
+                    . '- [Complete index](' . $origin . DirectCatalog::INDEX . "): All public pages.\n";
+                $response = Catalog::response($request, 200, $body);
+                $response->headers->set('Content-Type', 'text/plain; charset=utf-8');
+                return $response;
+            } catch (ExportCollision) {
+                return $frame->next($request);
+            } catch (\Throwable) {
+                return Catalog::response($request, 503);
+            }
+        }
         $front = in_array($path, ['/', DirectCatalog::ENTRY], true) && $request->query->has('editorial_markdown');
         $pretty = ($direct || !empty($settings['front_catalog'])) && in_array($path, [DirectCatalog::INDEX, DirectCatalog::PATH], true)
             && DirectCatalog::route($path) === $path && ($direct || $path === DirectCatalog::PATH);

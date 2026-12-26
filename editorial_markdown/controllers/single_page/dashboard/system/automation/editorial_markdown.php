@@ -10,6 +10,7 @@ use Concrete\Core\Page\PageList;
 use Concrete\Package\EditorialMarkdown\Src\ExportReader;
 use Concrete\Core\User\User;
 use Concrete\Package\EditorialMarkdown\Src\DirectCatalog;
+use Concrete\Package\EditorialMarkdown\Src\TreeIndex;
 use Concrete\Core\Database\Connection\Connection;
 use Concrete\Package\EditorialMarkdown\Src\GuestVerifier;
 use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
@@ -76,7 +77,7 @@ final class EditorialMarkdown extends DashboardPageController
         }
     }
 
-    private function indexGuidance(array &$settings): void
+    private function indexGuidance(array &$settings): ?string
     {
         $origin = rtrim((string) $this->app->make('site')->getDefault()->getSiteCanonicalURL(), '/');
         $path = $settings['index_path'] ?? '/llms.txt';
@@ -110,6 +111,7 @@ final class EditorialMarkdown extends DashboardPageController
         $this->set('indexUrl', $indexUrl);
         $this->set('indexNotice', $notice);
         $this->set('indexLink', $link);
+        return $indexUrl;
     }
 
     private function mode(array $settings): string
@@ -202,7 +204,19 @@ final class EditorialMarkdown extends DashboardPageController
         $this->set('homeUrl', $pagesEnabled && $valid && !empty($settings['use_sitemap'])
             ? $origin . ($direct ? DirectCatalog::route('/index.md') : '/index.md')
             : null);
-        $this->indexGuidance($settings);
+        $savedPath = $settings['index_path'] ?? null;
+        $availableIndex = $this->indexGuidance($settings);
+        $treeUrl = $mode === 'incremental' && $savedPath === DirectCatalog::INDEX && $availableIndex
+            ? TreeIndex::rootUrl($origin, $settings) : null;
+        $this->set('treeUrl', $treeUrl);
+        $this->set('treeEntry', $treeUrl ? TreeIndex::entry($treeUrl) : null);
+        $this->set('treeDiscovery', (bool) $this->app->make('config/database')->get('editorial_markdown::delivery.tree_discovery', false));
+        $this->set('llmsUrl', $origin . '/llms.txt');
+        try {
+            $this->set('llmsFree', $valid && $this->available('/llms.txt', $origin));
+        } catch (\Throwable) {
+            $this->set('llmsFree', false);
+        }
         $frontReady = $valid && extension_loaded('sodium') && !empty($settings['catalog_key']);
         $catalog = $catalogEnabled && $valid && extension_loaded('sodium')
             && ($custom ? $this->app->make('config')->get('editorial_markdown_discovery.key') : $frontReady)
@@ -371,7 +385,7 @@ final class EditorialMarkdown extends DashboardPageController
                 return false;
             }
         }
-        if (($direct || !empty($settings['front_catalog'])) && $enabled && empty($settings['catalog_key'])) {
+        if (($direct || !empty($settings['front_catalog']) || ($incremental && $index && $pages)) && $enabled && empty($settings['catalog_key'])) {
             $settings['catalog_key'] = bin2hex(random_bytes(32));
         }
         if (!$direct && $enabled) {
@@ -397,7 +411,25 @@ final class EditorialMarkdown extends DashboardPageController
                 throw new \RuntimeException();
             }
         }
-        $this->app->make(Connection::class)->transactional(function () use ($database, $settings, $incremental, $verifier, $enabled, $mode, $current, $catalog): void {
+        if ($enabled && $publishing && $incremental && $index && $pages && $this->post('tree_discovery') === '1'
+            && $settings['index_path'] !== DirectCatalog::INDEX) {
+            $this->error->add(t('Set the index path to /llms-index.txt to publish both links at /llms.txt.'));
+            $this->view();
+            return false;
+        }
+        $discover = $incremental && $pages && $index && ($settings['index_path'] ?? null) === DirectCatalog::INDEX
+            && ($publishing ? $this->post('tree_discovery') === '1' : $database->get('editorial_markdown::delivery.tree_discovery', false));
+        if ($discover && $enabled) {
+            $origin = rtrim((string) $this->app->make('site')->getDefault()->getSiteCanonicalURL(), '/');
+            $this->app->make(ArticleSource::class)->checkCollision('/llms.txt', $origin);
+            if (!TreeIndex::rootUrl($origin, $settings)) {
+                $this->error->add(t('Check Pretty URLs, the primary address and PHP Sodium before publishing /llms.txt.'));
+                $this->view();
+                return false;
+            }
+        }
+        $this->app->make(Connection::class)->transactional(function () use ($database, $settings, $incremental, $verifier, $enabled, $mode, $current, $catalog, $discover): void {
+            $database->save('editorial_markdown::delivery.tree_discovery', $discover);
             $database->save('editorial_markdown::pilot', $settings);
             $database->save('editorial_markdown::delivery.incremental', $incremental);
             if ($incremental && ($enabled || $mode !== $current)) {

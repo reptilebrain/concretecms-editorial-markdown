@@ -115,6 +115,21 @@ $copy = static function (string $id, string $label): void {
                     <p><?= t('Enabling delivery creates a directory beside the web root. Confirm that it is private and persistent.') ?></p>
                 <?php } ?>
             </div>
+        <div data-modes="incremental" data-requires="text_index" class="mb-3">
+            <div data-requires="pages">
+                <strong><?= t('Browse by section') ?></strong>
+                <p class="form-text"><?= t('Use /llms-index.txt to offer a section-by-section index with breadcrumbs. Each group checks up to 50 pages. The complete index stays available.') ?></p>
+                <?php if ($llmsFree) { ?>
+                    <div class="form-check">
+                        <?= $form->checkbox('tree_discovery', '1', $treeDiscovery) ?>
+                        <?= $form->label('tree_discovery', t('Publish links to both indexes at /llms.txt')) ?>
+                        <p class="form-text"><?= t('Optional. No file is written. Leave off if your host already serves /llms.txt.') ?></p>
+                    </div>
+                <?php } else { ?>
+                    <p class="form-text"><?= t('/llms.txt is in use. Copy the section link under Your links into your existing file after testing it.') ?></p>
+                <?php } ?>
+            </div>
+        </div>
         <details class="mb-3" <?= $expanded ? 'open' : '' ?>>
             <summary class="h5" data-server-info="<?= h(t('Server information')) ?>"><?= t('Advanced settings') ?></summary>
             <?php if (!empty($settings['use_sitemap'])) { ?>
@@ -162,7 +177,7 @@ $copy = static function (string $id, string $label): void {
         <?php if ($mode === 'stored' && !$report) { ?>
             <p><?= t('These addresses require a successful export.') ?></p>
         <?php } ?>
-        <?php foreach (['home' => [$homeUrl, t('Home page'), t('Copy home URL')], 'index' => [$indexUrl, t('Website content index'), t('Copy index URL')], 'catalog' => [$catalogUrl, t('Page list for apps (JSON)'), t('Copy list URL')]] as $key => [$target, $label, $button]) { ?>
+        <?php foreach (['home' => [$homeUrl, t('Home page'), t('Copy home URL')], 'index' => [$indexUrl, t('Website content index'), t('Copy index URL')], 'tree' => [$treeUrl, t('Browse by section'), t('Copy section index URL')], 'catalog' => [$catalogUrl, t('Page list for apps (JSON)'), t('Copy list URL')]] as $key => [$target, $label, $button]) { ?>
             <?php if ($target) { ?>
                 <div class="mb-3">
                     <strong class="d-block"><?= h($label) ?></strong>
@@ -179,8 +194,18 @@ $copy = static function (string $id, string $label): void {
         <?php if ($catalogEnabled && !$catalogUrl) { ?>
             <p><?= extension_loaded('sodium') ? t('Check the canonical URL and save settings to activate the catalogue.') : t('The catalogue requires PHP Sodium. Individual pages remain available.') ?></p>
         <?php } ?>
-        <?php if ($indexLink) { ?>
-            <label for="markdown-index-link" class="form-label"><?= t('Optional entry for /llms.txt') ?></label>
+        <?php if ($treeUrl) { ?>
+            <p class="form-text"><?= t('Test the section index after export. The home page and each parent must have public Markdown content.') ?></p>
+        <?php } ?>
+        <?php if ($treeUrl && $treeDiscovery && $llmsFree) { ?>
+            <p><?= t('Both index links are published at') ?> <a href="<?= h($llmsUrl) ?>" target="_blank" rel="noopener noreferrer">/llms.txt</a></p>
+        <?php } elseif ($indexLink) { ?>
+            <?php if ($treeEntry) { ?>
+                <label for="markdown-tree-link" class="form-label"><?= t('Section index entry for /llms.txt') ?></label>
+                <textarea id="markdown-tree-link" class="form-control mb-2" rows="2" readonly><?= h($treeEntry) ?></textarea>
+                <?php $copy('markdown-tree-link', t('Copy section entry')); ?>
+            <?php } ?>
+            <label for="markdown-index-link" class="form-label"><?= $treeEntry ? t('Complete index entry for /llms.txt') : t('Optional entry for /llms.txt') ?></label>
             <textarea id="markdown-index-link" class="form-control mb-2" rows="2" readonly><?= h($indexLink) ?></textarea>
             <?php $copy('markdown-index-link', t('Copy entry')); ?>
             <span class="form-text"><?= t('Verify the link before adding it. The package never edits your existing file.') ?></span>
