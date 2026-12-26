@@ -222,9 +222,9 @@ $copy = static function (string $id, string $label): void {
             <strong><span data-reviewed>0</span> <?= t('of') ?> <span data-total>0</span> <?= t('pages reviewed') ?> (<span data-percent>0</span>%)</strong>
             <progress class="w-100" max="100" value="0" aria-label="<?= h(t('Review progress')) ?>"></progress>
             <p class="mb-1"><?= t('Last group') ?> <span data-range></span></p>
-            <dl class="row mt-2 mb-0">
+            <dl class="row gx-0 mt-2 mb-0">
                 <?php foreach (['remaining' => t('Pages remaining'), 'affected' => t('Pages with unsupported blocks'), 'skipped' => t('Skipped'), 'errors' => t('Errors')] as $key => $label) { ?>
-                    <div class="col-6 col-lg-3"><dt><?= h($label) ?></dt><dd data-<?= $key ?>>0</dd></div>
+                    <div class="col-6 col-lg-3 pe-2 text-break"><dt><?= h($label) ?></dt><dd data-<?= $key ?>>0</dd></div>
                 <?php } ?>
             </dl>
         </div>
