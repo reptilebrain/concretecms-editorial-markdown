@@ -170,10 +170,10 @@ namespace Concrete\Core\Page {
 
     final class Page
     {
-        public function __construct(private string $attribute = '', private int $owner = 7) {}
+        public function __construct(private string $attribute = '', private int $owner = 7, private string $type = 'article') {}
         public function getCollectionTypeHandle(): string
         {
-            return 'article';
+            return $this->type;
         }
         public function getAttribute(string $handle): string
         {
@@ -352,6 +352,25 @@ namespace {
     assertEditorialOutput($core !== false, 'The supplied autoloader must belong to a Concrete Composer project.');
     define('DIR_BASE_CORE', $core);
     $source = new ArticleSource();
+    $areas = new \ReflectionMethod($source, 'areas');
+    $resource = new Page(type: 'resource');
+    $profile = ['use_sitemap' => true, 'areas' => ['Main']];
+    $path = '/resources/one';
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main'], 'Resource Content must be opt-in.');
+    $profile['resource_content'] = true;
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main', 'Resource Content'], 'Unexpected resource areas.');
+    assertEditorialOutput($areas->invoke($source, new Page(), $path, $profile) === ['Main'], 'Expanded a different page type.');
+    $profile['area_profiles']['type:resource'] = ['Custom'];
+    assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Custom type profile was editable.');
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Custom'], 'Custom type profile lost.');
+    $profile['area_profiles'][$path] = ['Local'];
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Local'], 'Path must override the page type.');
+    unset($profile['area_profiles']['type:resource']);
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Local'], 'Path must override the Dashboard choice.');
+    unset($profile['resource_content']);
+    assertEditorialOutput($areas->invoke($source, $resource, '/resources/two', $profile) === ['Main'], 'Resource Content remained enabled.');
+    $profile['areas'][] = 'Resource Content';
+    assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Duplicate area choice.');
     $byline = new \ReflectionMethod($source, 'publicByline');
     $author = $byline->invoke($source, new Page(), new Block($core . '/blocks/page_title/templates/byline.php'));
     assertEditorialOutput($author === 'Published Article Author', 'The public Concrete byline was not used.');

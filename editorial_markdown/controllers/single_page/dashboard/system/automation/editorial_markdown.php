@@ -299,10 +299,16 @@ final class EditorialMarkdown extends DashboardPageController
                     continue;
                 }
                 $missing = $source->unsupportedBlocks($page, $path, $settings);
-                if ($missing) {
+                $areaWarning = null;
+                if ($source->missedResourceContent($page, $path, $settings)) {
+                    $areaWarning = ArticleSource::canChooseResourceContent($settings) && !isset($settings['area_profiles'][$path])
+                        ? t('Resource Content contains blocks outside the selected areas. Review Include Resource Content under Publishing.')
+                        : t('Resource Content contains blocks outside the selected areas. Review the configured area profile.');
+                }
+                if ($missing || $areaWarning !== null) {
                     $export = ($path === '/' ? '/index' : $path) . '.md';
                     $route = $settings['delivery'] === 'direct' ? DirectCatalog::route($export) : $export;
-                    $items[] = ['name' => $page->getCollectionName(), 'path' => $path, 'blocks' => $missing, 'route' => $route];
+                    $items[] = ['name' => $page->getCollectionName(), 'path' => $path, 'blocks' => $missing, 'route' => $route, 'areaWarning' => $areaWarning];
                 }
             } catch (\Throwable) {
                 ++$errors;
@@ -312,7 +318,9 @@ final class EditorialMarkdown extends DashboardPageController
         if ($batch) {
             $review['visitor'] = !$settings['enabled'] || !empty($settings['html_only'])
                 ? t('Markdown is off')
-                : (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant' ? t('Withheld by strict mode') : null);
+                : null;
+            $review['strict'] = ($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant'
+                ? t('Withheld by strict mode') : null;
             return new JsonResponse($review, 200, ['Cache-Control' => 'private, no-store']);
         }
         $this->view();
@@ -364,6 +372,17 @@ final class EditorialMarkdown extends DashboardPageController
             $policy = $this->post('unsupported_blocks') ?? $settings['unsupported_blocks'] ?? 'strict';
             if (!in_array($policy, ['strict', 'tolerant'], true)) {
                 throw new \RuntimeException('Invalid unsupported block policy.');
+            }
+            $choice = $this->post('resource_content');
+            if ($choice !== null) {
+                if (!ArticleSource::canChooseResourceContent($settings) || !in_array($choice, ['0', '1'], true)) {
+                    throw new \RuntimeException('Invalid Resource Content selection.');
+                }
+                if ($choice === '1') {
+                    $settings['resource_content'] = true;
+                } else {
+                    unset($settings['resource_content']);
+                }
             }
             $settings['unsupported_blocks'] = $policy;
             $settings['html_only'] = !$pages;

@@ -100,7 +100,7 @@
         status.textContent = '';
     }
 
-    function append(items, visitor) {
+    function append(items, visitor, strict) {
         const cells = [];
         const fragment = document.createDocumentFragment();
         for (const item of items) {
@@ -109,6 +109,11 @@
             path.textContent = item.path;
             row.insertCell().append(item.name, document.createElement('br'), path);
             const blocks = row.insertCell();
+            if (item.areaWarning) {
+                const warning = document.createElement('div');
+                warning.textContent = item.areaWarning;
+                blocks.append(warning);
+            }
             for (const [handle, name] of Object.entries(item.blocks)) {
                 const code = document.createElement('code');
                 code.textContent = handle;
@@ -117,8 +122,9 @@
                 blocks.append(line);
             }
             const cell = row.insertCell();
-            cell.textContent = visitor ?? report.dataset.unverified;
-            if (visitor === null) {
+            const message = visitor ?? (Object.keys(item.blocks).length ? strict : null);
+            cell.textContent = message ?? report.dataset.unverified;
+            if (message == null) {
                 cell.dataset.guestCheck = item.route;
                 cells.push(cell);
             }
@@ -164,7 +170,7 @@
                 if (!Number.isInteger(group.count) || group.count < 0 || group.count > 25
                     || (group.next !== null && (!Number.isInteger(group.next) || group.next <= boundary || group.count !== 25))
                     || (boundary === 0 && !Number.isInteger(group.total))) throw new Error();
-                const cells = append(group.items, group.visitor);
+                const cells = append(group.items, group.visitor, group.strict);
                 if (boundary === 0) total = group.total;
                 boundary = group.next;
                 get('[data-range]').textContent = group.count

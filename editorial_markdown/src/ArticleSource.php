@@ -330,11 +330,41 @@ final class ArticleSource
         return $data + ['fingerprint' => $fingerprint];
     }
 
+    public static function canChooseResourceContent(array $settings): bool
+    {
+        return !empty($settings['use_sitemap'])
+            && !isset($settings['area_profiles']['type:resource'])
+            && !in_array('Resource Content', $settings['areas'] ?? [], true);
+    }
+
     private function areas(Page $page, string $path, array $settings): array
     {
-        return $settings['area_profiles'][$path]
-            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
-            ?? $settings['areas'];
+        $type = $page->getCollectionTypeHandle();
+        $profile = $settings['area_profiles'][$path] ?? $settings['area_profiles']['type:' . $type] ?? null;
+        if ($profile !== null) {
+            return $profile;
+        }
+        $areas = $settings['areas'];
+        if ($type === 'resource' && ($settings['resource_content'] ?? false) === true
+            && self::canChooseResourceContent($settings)) {
+            $areas[] = 'Resource Content';
+        }
+        return $areas;
+    }
+
+    // Only inspect placement metadata. Never convert an unselected block as the administrator.
+    public function missedResourceContent(Page $page, string $path, array $settings): bool
+    {
+        if (!app(User::class)->isSuperUser() || $page->getCollectionTypeHandle() !== 'resource'
+            || in_array('Resource Content', $this->areas($page, $path, $settings), true)
+            || !$this->isSelected($page, ['article_path' => $path] + $settings)) {
+            return false;
+        }
+        $area = Area::get($page, 'Resource Content');
+        return $area && !$area->isGlobalArea() && (bool) app(Connection::class)->fetchOne(
+            'SELECT 1 FROM CollectionVersionBlocks WHERE cID=? AND arHandle=? AND (cvID=? OR cbIncludeAll=1) LIMIT 1',
+            [$page->getCollectionID(), 'Resource Content', $page->getVersionID()],
+        );
     }
 
     private function ignored(string $type, array $settings): bool

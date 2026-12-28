@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
 use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
 
 defined('C5_EXECUTE') or die('Access Denied.');
@@ -84,6 +85,16 @@ $copy = static function (string $id, string $label): void {
             ], $settings['unsupported_blocks'] ?? 'strict') ?>
             <p class="form-text"><?= t('This applies to blocks without a converter. Access restrictions and conversion errors still stop publication. A notice alone cannot be published.') ?></p>
         </div>
+        <?php if (ArticleSource::canChooseResourceContent($settings)) { ?>
+            <div class="mb-3">
+                <?= $form->label('resource_content', t('Include Resource Content')) ?>
+                <select id="resource_content" name="resource_content" class="form-select" aria-describedby="resource-content-help">
+                    <option value="0"<?= empty($settings['resource_content']) ? ' selected' : '' ?>><?= t('Use selected areas only') ?></option>
+                    <option value="1"<?= !empty($settings['resource_content']) ? ' selected' : '' ?>><?= t('Also include Resource Content on Resource pages') ?></option>
+                </select>
+                <p id="resource-content-help" class="form-text"><?= t('Review the text before enabling this for all Resource pages. Page-specific area profiles take precedence. Guest permissions still apply.') ?></p>
+            </div>
+        <?php } ?>
         <h3><?= t('Content updates') ?></h3>
         <?php if (!empty($settings['use_sitemap'])) { ?>
             <div class="mb-3">
@@ -215,7 +226,7 @@ $copy = static function (string $id, string $label): void {
 </section>
 <details class="border rounded p-3" <?= $expanded ? 'open' : '' ?>>
     <summary class="h4"><?= t('Diagnostics') ?></summary>
-    <h4 class="mt-3" id="block-review"><?= t('Blocks without Markdown support') ?></h4>
+    <h4 class="mt-3" id="block-review"><?= t('Markdown coverage') ?></h4>
     <p><?= t('Check pages in groups of 25 using saved settings. Affected pages are also checked as a signed-out visitor. Keep this tab open to retain your progress.') ?></p>
     <div id="markdown-review">
         <div data-progress hidden>
@@ -223,7 +234,7 @@ $copy = static function (string $id, string $label): void {
             <progress class="w-100" max="100" value="0" aria-label="<?= h(t('Review progress')) ?>"></progress>
             <p class="mb-1"><?= t('Last group') ?> <span data-range></span></p>
             <dl class="row gx-0 mt-2 mb-0">
-                <?php foreach (['remaining' => t('Pages remaining'), 'affected' => t('Pages with unsupported blocks'), 'skipped' => t('Skipped'), 'errors' => t('Errors')] as $key => $label) { ?>
+                <?php foreach (['remaining' => t('Pages remaining'), 'affected' => t('Pages to review'), 'skipped' => t('Skipped'), 'errors' => t('Errors')] as $key => $label) { ?>
                     <div class="col-6 col-lg-3 pe-2 text-break"><dt><?= h($label) ?></dt><dd data-<?= $key ?>>0</dd></div>
                 <?php } ?>
             </dl>
@@ -251,19 +262,22 @@ $copy = static function (string $id, string $label): void {
             <table class="table" aria-labelledby="block-review" data-unverified="<?= h(t('Not verified')) ?>" data-omission="<?= h(EditorialHtml::OMISSION) ?>"
                 data-partial="<?= h(t('Partially converted')) ?>" data-unavailable="<?= h(t('Unavailable to visitors')) ?>"
                 data-other="<?= h(t('No omission notice found')) ?>">
-                <thead><tr><th><?= t('Page') ?></th><th><?= t('Unsupported blocks') ?></th><th><?= t('Markdown for visitors') ?></th></tr></thead>
+                <thead><tr><th><?= t('Page') ?></th><th><?= t('Blocks and areas to review') ?></th><th><?= t('Markdown for visitors') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($review['items'] ?? [] as $item) { ?>
                     <tr>
                         <td><?= h($item['name']) ?><br><small><?= h($item['path']) ?></small></td>
                         <td>
+                            <?php if (!empty($item['areaWarning'])) { ?>
+                                <div><?= h($item['areaWarning']) ?></div>
+                            <?php } ?>
                             <?php foreach ($item['blocks'] as $handle => $name) { ?>
                                 <div><?= h($name) ?> <code><?= h($handle) ?></code></div>
                             <?php } ?>
                         </td>
                         <?php if (!$enabled || !$pagesEnabled) { ?>
                             <td><?= t('Markdown is off') ?></td>
-                        <?php } elseif (($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') { ?>
+                        <?php } elseif ($item['blocks'] && ($settings['unsupported_blocks'] ?? 'strict') !== 'tolerant') { ?>
                             <td><?= t('Withheld by strict mode') ?></td>
                         <?php } else { ?>
                             <td data-guest-check="<?= h($item['route']) ?>"><?= t('Not verified') ?></td>

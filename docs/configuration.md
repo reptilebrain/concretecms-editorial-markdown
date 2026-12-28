@@ -167,17 +167,28 @@ Google Map links to Google Maps using the coordinates exposed by the standard te
 
 Page List uses the first batch of guest-visible entries and respects the name, description and truncation settings. It skips aliases and explicitly excluded pages. A change to a listed page can invalidate a stored document containing the list. That document may return 404 until a background export refreshes it. Rebuild stored exports after upgrading.
 
-## Check pages for unsupported blocks
+## Review Resource pages
 
-Open **Diagnostics → Blocks without Markdown support** and choose **Check next 25 pages** for one group or **Check all remaining** to continue automatically. **Pause** stops after the current group, including its visitor checks. Resume with either button. **Start over** clears the report. Keep this tab open. Reloading or leaving the page clears the results.
+**Publishing → Include Resource Content** is off by default. Review the content first.
+Enabling it appends only the local **Resource Content** area on pages of type
+`resource`. Resource Data, title and thumbnail areas remain outside this choice.
+An explicit path profile takes precedence. A configured type profile or an
+existing global selection of Resource Content removes the Dashboard choice.
+To undo the selection, choose **Use selected areas only** and save.
+Refresh stored exports after either change. Existing guest checks apply to
+the page, areas, blocks and referenced files.
 
-This superuser report counts candidate pages at the start. Progress includes skipped pages and errors, which are listed separately. It counts pages with unsupported blocks once per page. The total can change if pages are added or removed during the review. Without JavaScript, each submission reports a single group.
+## Check Markdown coverage
+
+Open **Diagnostics → Markdown coverage** and choose **Check next 25 pages** for one group or **Check all remaining** to continue automatically. **Pause** stops after the current group, including its visitor checks. Resume with either button. **Start over** clears the report. Keep this tab open. Reloading or leaving the page clears the results.
+
+This superuser report counts candidate pages at the start. Progress includes skipped pages and errors, which are listed separately. It counts each flagged page once, including Resource pages with blocks in an unselected Resource Content area. The total can change if pages are added or removed during the review. Without JavaScript, each submission reports a single group.
 
 The check uses saved settings and approved page versions, including selected layout areas. It skips ignored blocks and treats a configured adapter as mapped. It does not run adapters as the administrator.
 
 Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
 
-The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.
+The area warning checks placements, without reading the unselected text. It does not inspect arbitrary custom area names. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.
 
 ## Rate limiting public lists
 
