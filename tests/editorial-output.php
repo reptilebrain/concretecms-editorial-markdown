@@ -21,9 +21,11 @@ namespace Concrete\Core\Entity\File {
         {
             return '/application/files/demo/original.jpg';
         }
+        public static bool $approved = true;
+
         public function isApproved(): bool
         {
-            return true;
+            return self::$approved;
         }
         public function getFileVersionID(): int
         {
@@ -52,6 +54,13 @@ namespace Concrete\Core\Entity\File {
 namespace Concrete\Core\File {
     final class File
     {
+        public const UUID = 'a0ab1234-1234-4123-a123-123456789abc';
+
+        public static function getByUUID(string $uuid): ?self
+        {
+            return $uuid === self::UUID ? new self() : null;
+        }
+
         public static function getByID(int $id): ?self
         {
             return $id === 12 ? new self() : null;
@@ -425,8 +434,45 @@ namespace {
 
     $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
     assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
-    $inline = $html->content('<concrete-picture fID="12" alt="Editorial alt" title="Editorial title" />');
-    assertEditorialOutput(str_contains($inline, 'alt="Editorial alt" title="Editorial title"'), 'Inline picture metadata was lost.');
+    $pictureUrl = 'https://example.test/application/files/demo/original.jpg';
+    foreach (['fID="12"', 'fid="12"', 'FID="' . \Concrete\Core\File\File::UUID . '"'] as $reference) {
+        $parser = new EditorialHtml($sourceUrl, 'https://example.test');
+        $markup = '<concrete-picture ' . $reference . ' alt="Editorial alt" title="Editorial title" />';
+        $inline = $parser->content($markup);
+        assertEditorialOutput(str_contains($inline, 'src="' . $pictureUrl . '"'), 'Missing picture URL for ' . $reference);
+        assertEditorialOutput(($parser->files()[12][0] ?? null) === $pictureUrl, 'Missing approved file dependency.');
+        $sample = $data;
+        $sample['blocks'] = [[1, 'content', $inline]];
+        $expected = '![Editorial alt](' . $pictureUrl . ' "Editorial title")';
+        assertEditorialOutput(str_ends_with(EditorialHtml::markdown($sample, $autoload), $expected . "\n"), 'Wrong picture Markdown.');
+        Checker::$allowed = false;
+        try {
+            $parser->content($markup);
+            throw new RuntimeException('Revoked file remained available.');
+        } catch (EditorialFileUnavailable) {
+            // Access must be checked again even for the same parser.
+        } finally {
+            Checker::$allowed = true;
+        }
+        assertEditorialOutput($parser->content($markup) === $inline, 'Restored picture changed.');
+    }
+    \Concrete\Core\Entity\File\Version::$approved = false;
+    try {
+        $parser->content('<concrete-picture fID="12" />');
+        throw new RuntimeException('Unapproved picture exported.');
+    } catch (EditorialFileUnavailable) {
+        // A readable file still needs an approved version.
+    } finally {
+        \Concrete\Core\Entity\File\Version::$approved = true;
+    }
+    foreach (['99', '11111111-2222-4333-8444-555555555555', '', 'DL_12', '12}'] as $missing) {
+        try {
+            $parser->content('<concrete-picture fid="' . $missing . '"></concrete-picture>');
+            throw new RuntimeException('Unavailable picture accepted.');
+        } catch (EditorialFileUnavailable) {
+            // Missing and malformed references must not produce a destination.
+        }
+    }
     $data['author'] = '';
     assertEditorialOutput(!preg_match('/^By /m', EditorialHtml::markdown($data, $autoload)), 'Image credit was used as the article author.');
     $data['blocks'] = [[1, 'content', $html->content(
