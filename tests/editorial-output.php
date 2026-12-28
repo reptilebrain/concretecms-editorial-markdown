@@ -434,6 +434,24 @@ namespace {
 
     $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
     assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
+    $panelUrl = 'https://example.test/panel.png';
+    $panel = '<img src="' . $panelUrl . '" alt="Panel">';
+    $panelMd = "![Panel]($panelUrl)";
+    foreach ([
+        'adjacent' => ["<figure>$panel<figcaption>Caption</figcaption></figure>", "$panelMd\n\nCaption"],
+        'whitespace' => ["<figure>$panel \n <figcaption>Caption</figcaption></figure>", "$panelMd\n\nCaption"],
+        'formatted' => ["<figure>$panel<figcaption><strong>Caption</strong></figcaption></figure>", "$panelMd\n\n**Caption**"],
+        'link' => ["<figure><a href=\"/detail\">$panel</a><figcaption>Caption</figcaption></figure>", "[$panelMd](https://example.test/detail)\n\nCaption"],
+        'no caption' => ["<figure>$panel</figure>", $panelMd],
+        'caption first' => ["<figure><figcaption>Caption</figcaption> \n $panel</figure>", "Caption\n\n$panelMd"],
+    ] as $case => [$input, $expected]) {
+        $sample = $data;
+        $sample['author'] = '';
+        $sample['blocks'] = [[1, 'content', $html->content($input)]];
+        $actual = explode("\n\n", EditorialHtml::markdown($sample, $autoload), 4)[3];
+        assertEditorialOutput($actual === $expected . "\n", "Unexpected figure output for $case.");
+    }
+
     $pictureUrl = 'https://example.test/application/files/demo/original.jpg';
     foreach (['fID="12"', 'fid="12"', 'FID="' . \Concrete\Core\File\File::UUID . '"'] as $reference) {
         $parser = new EditorialHtml($sourceUrl, 'https://example.test');

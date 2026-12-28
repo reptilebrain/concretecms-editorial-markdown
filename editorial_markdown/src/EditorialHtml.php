@@ -14,7 +14,9 @@ use DOMElement;
 use DOMXPath;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
+use League\HTMLToMarkdown\Converter\ConverterInterface;
 use League\HTMLToMarkdown\Converter\TableConverter;
+use League\HTMLToMarkdown\ElementInterface;
 use League\HTMLToMarkdown\HtmlConverter;
 
 defined('C5_EXECUTE') or die('Access Denied.');
@@ -262,6 +264,17 @@ final class EditorialHtml
         require_once $autoload;
         $converter = new HtmlConverter(['header_style' => 'atx', 'strip_tags' => true, 'remove_nodes' => 'script style']);
         $converter->getEnvironment()->addConverter(new TableConverter());
+        $converter->getEnvironment()->addConverter(new class implements ConverterInterface {
+            public function getSupportedTags(): array
+            {
+                return ['figcaption'];
+            }
+
+            public function convert(ElementInterface $element): string
+            {
+                return "\n\n" . trim($element->getValue()) . "\n\n";
+            }
+        });
         $title = self::label($data['title']);
         $parts = [
             '# ' . $title,
@@ -338,6 +351,14 @@ final class EditorialHtml
                         $heading->insertBefore($wrapper->firstChild, $wrapper);
                     }
                     $heading->removeChild($wrapper);
+                }
+            }
+            // Indentation between the media and caption would become a literal Markdown space.
+            foreach ($xpath->query('//figure/figcaption') as $caption) {
+                foreach ([$caption->previousSibling, $caption->nextSibling] as $space) {
+                    if ($space instanceof \DOMText && trim($space->data) === '') {
+                        $space->remove();
+                    }
                 }
             }
             $body = $doc->getElementsByTagName('body')->item(0);
