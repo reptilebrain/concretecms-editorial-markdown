@@ -6,10 +6,11 @@ namespace Concrete\Package\EditorialMarkdown\Src;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// Read-only bridge for unmodified 0.5.2, 0.6.0 and 0.6.1 exports while the normal worker catches up.
+// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1 and 0.6.2 exports while the normal worker catches up.
 final class PreviousExport
 {
-    private const CURRENT_HTML = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
+    private const CURRENT_HTML = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
+    private const HTML_062 = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
     private const CURRENT_STATIC = 'd27f7e58ae7aa49fe29e74d2858f7af11e2578163ffad7b95876dcd15fb0a869';
     private const PRIOR_STATIC = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
     private const HTML_061 = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
@@ -26,10 +27,16 @@ final class PreviousExport
         }
         [$settings, $data, $adapters] = $inputs;
         // Map only the stock adapter. Keep live block output and any custom HTML converter.
-        if (isset($adapters['html']) && !array_key_exists('html', $settings['block_converters'] ?? [])) {
-            if ($adapters['html'] !== self::CURRENT_STATIC) {
-                return false;
-            }
+        $stockHtml = isset($adapters['html']) && !array_key_exists('html', $settings['block_converters'] ?? []);
+        if ($stockHtml && $adapters['html'] !== self::CURRENT_STATIC) {
+            return false;
+        }
+        // 0.6.2 used the current static adapter and the previous renderer.
+        $inputs[4] = self::HTML_062;
+        if (hash('sha256', serialize($inputs)) === $fingerprint) {
+            return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
+        }
+        if ($stockHtml) {
             $inputs[2]['html'] = self::PRIOR_STATIC;
         }
         foreach ([self::HTML_061, self::PRIOR_HTML] as $renderer) {

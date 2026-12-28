@@ -258,6 +258,14 @@ namespace {
     $released[2]['html'] = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
     $staticInputs = $live;
     $staticInputs[2]['html'] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php');
+    $previous = $staticInputs;
+    $previous[4] = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
+    $previousHash = hash('sha256', serialize($previous));
+    assertEditorialOutput(PreviousExport::matches($staticInputs, $previousHash, $digest), 'Lost unchanged 0.6.2 export.');
+    assertEditorialOutput(!PreviousExport::matches($staticInputs, $previousHash, str_repeat('0', 64)), 'Changed 0.6.2 bytes accepted.');
+    $changedLink = $staticInputs;
+    $changedLink[1]['blocks'] = [[1, 'content', '<a href="/download_file/view_inline/12">Open</a>']];
+    assertEditorialOutput(!PreviousExport::matches($changedLink, $previousHash, $digest), 'Changed 0.6.2 inputs accepted.');
     $releasedHash = hash('sha256', serialize($released));
     assertEditorialOutput(PreviousExport::matches($staticInputs, $releasedHash, $digest), 'Lost unchanged HTML export.');
     assertEditorialOutput(!PreviousExport::matches($staticInputs, $releasedHash, str_repeat('0', 64)), 'Changed HTML bytes accepted.');
@@ -505,6 +513,61 @@ namespace {
     }
 
     $pictureUrl = 'https://example.test/application/files/demo/original.jpg';
+    // The rich-text editor can wrap a picture in a separate inline file link.
+    $uuid = \Concrete\Core\File\File::UUID;
+    $route = '/download_file/view_inline/';
+    foreach (['{CCM:BASE_URL}' . $route . $uuid, $route . '12', 'https://example.test/index.php' . $route . $uuid] as $href) {
+        $parser = new EditorialHtml($sourceUrl, 'https://example.test');
+        $anchor = '<a href="' . $href . '">Open</a>';
+        $link = $parser->content($anchor);
+        assertEditorialOutput($link === '<a href="' . $pictureUrl . '">Open</a>', 'Wrong inline link.');
+        assertEditorialOutput(($parser->files()[12][1] ?? null) === 3, 'Missing inline link dependency.');
+        $markup = '<figure><a href="' . $href . '"><concrete-picture fID="' . $uuid . '" alt="Diagram" /></a></figure>';
+        $sample = $data;
+        $checks = Checker::$checks;
+        $sample['blocks'] = [[1, 'content', $parser->content($markup)]];
+        assertEditorialOutput(Checker::$checks === $checks + 2, 'The picture and its link each require guest access.');
+        $expected = '[![Diagram](' . $pictureUrl . ')](' . $pictureUrl . ')';
+        assertEditorialOutput(str_contains(EditorialHtml::markdown($sample, $autoload), $expected), 'Lost linked picture.');
+        foreach (['denied', 'unapproved'] as $state) {
+            Checker::$allowed = $state !== 'denied';
+            \Concrete\Core\Entity\File\Version::$approved = $state !== 'unapproved';
+            try {
+                $parser->content($anchor);
+                throw new RuntimeException('Unavailable inline link exported.');
+            } catch (EditorialFileUnavailable) {
+                // Both checks must work even without a nested image.
+            } finally {
+                Checker::$allowed = \Concrete\Core\Entity\File\Version::$approved = true;
+            }
+            assertEditorialOutput($parser->content($anchor) === $link, 'Changed restored link.');
+        }
+    }
+    foreach (['99', '11111111-2222-4333-8444-555555555555'] as $missing) {
+        try {
+            $parser->content('<a href="' . $route . $missing . '"><concrete-picture fID="12" /></a>');
+            throw new RuntimeException('Missing link target accepted with a public image.');
+        } catch (EditorialFileUnavailable) {
+            // The link and the picture need independent checks.
+        }
+    }
+    foreach ([
+        '12/extra', '12?token=private', '12#fragment', '%31%32', '012', '12x', '0',
+        '99999999999999999999999', 'a0ab1234-1234-4123-a123-123456789abz', '',
+    ] as $suffix) {
+        try {
+            $parser->content('<a href="' . $route . $suffix . '">Open</a>');
+        } catch (RuntimeException $error) {
+            assertEditorialOutput($error->getMessage() === 'Local file URL could not be matched to an approved File Manager file.', 'Unexpected local link error.');
+            continue;
+        }
+        throw new RuntimeException('Ambiguous inline file route accepted.');
+    }
+    $staticLink = StaticHtmlConverter::fromHtml('<a href="' . $route . $uuid . '">Open</a>');
+    assertEditorialOutput($staticLink?->convert(new Block(__FILE__), $parser) === '<a href="' . $pictureUrl . '">Open</a>', 'Static inline link differs from Content.');
+    $external = '<a href="https://elsewhere.test' . $route . '12">Remote</a>';
+    assertEditorialOutput($parser->content($external) === $external, 'Rewrote a remote inline link.');
+
     foreach (['fID="12"', 'fid="12"', 'FID="' . \Concrete\Core\File\File::UUID . '"'] as $reference) {
         $parser = new EditorialHtml($sourceUrl, 'https://example.test');
         $markup = '<concrete-picture ' . $reference . ' alt="Editorial alt" title="Editorial title" />';

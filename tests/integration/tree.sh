@@ -27,18 +27,25 @@ verify_prior_index
 grep -Fq 'Static optics guide.' "$test_dir/optics"
 fetch -f "$origin/phone.md" > "$test_dir/phone"
 grep -Fq 'Telephone service.' "$test_dir/phone"
-if grep -Fiq 'tel:' "$test_dir/phone"; then exit 1; fi
+grep -Fq '[Call](tel:+468123)' "$test_dir/phone"
+inline_fixture() {
+    concrete c5:exec "$suite/inline.php" "$1" | tee "$test_dir/inline.log"
+    grep -Fxq "Verified inline fixture $1" "$test_dir/inline.log"
+}
+inline_fixture prepare
+inline_fixture old
+echo 'Verified 0.6.2 inline failure with approved files.'
 fixture tree-record
 test -s "$test_dir/tree-state.prior"
 cp "$test_dir/optics" "$test_dir/old-optics"
 test -s "$test_dir/tree-state"
 mv packages/editorial_markdown "$test_dir/tree-old"
 # Stage the new release at upgrade time. Moving the original fixture back can
-# preserve the same whole-second mtime as 0.6.1 and leave its bytecode in OPcache.
+# preserve the same whole-second mtime as 0.6.2 and leave its bytecode in OPcache.
 cp -R "$test_dir/tree-current" packages/editorial_markdown
 test "$(stat -c %Y packages/editorial_markdown/src/ExportReader.php)" -gt \
     "$(stat -c %Y "$test_dir/tree-old/src/ExportReader.php")"
-test "$MARKDOWN_VERSION" != 0.6.1
+test "$MARKDOWN_VERSION" != 0.6.2
 concrete c5:package:update editorial_markdown
 fixture tree-after
 test -s "$test_dir/tree-state.ok"
@@ -49,8 +56,8 @@ check_upgrade() {
     cmp "$test_dir/old-optics" "$output"
     fetch -f "$origin/prior-index.txt" > "$output"
     grep -Fq "$origin/optics.md" "$output"
-    test "$(fetch -o "$output" -w '%{http_code}' "$origin/phone.md")" = 404
-    test ! -s "$output"
+    fetch -f "$origin/phone.md" > "$output"
+    cmp "$test_dir/phone" "$output"
     fixture tree-deny-parent
     test "$(fetch -o "$output" -w '%{http_code}' "$origin/optics.md")" = 404
     test ! -s "$output"
@@ -78,7 +85,7 @@ for _ in {1..10}; do
     concrete task:export-editorial-markdown --incremental
 done
 fetch -f "$origin/phone.md" | grep -Fq '[Call](tel:+468123)'
-echo 'Verified phone withholding and regeneration.'
+echo 'Verified unchanged phone link across upgrade.'
 echo 'Verified updated fingerprint and unchanged Markdown after reconciliation.'
 test "$(cat llms.txt)" = 'Existing publisher'
 mv llms.txt "$test_dir/tree-existing"
@@ -169,6 +176,7 @@ tree_test() {
     fetch -f "$next" | grep -Fq "[Lens 51](<$leaf>)"
 }
 tree_test
+source "$suite/inline.sh"
 concrete c5:package:uninstall editorial_markdown
 fixture uninstalled
 echo 'Verified section discovery, pagination, revocation and recovery.'
