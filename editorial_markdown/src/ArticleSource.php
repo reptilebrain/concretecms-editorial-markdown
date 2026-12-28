@@ -319,7 +319,8 @@ final class ArticleSource
             'blocks' => $inputs,
             'files' => $parser->files(),
         ];
-        $inputsForHash = [$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
+        $fingerprintSettings = $this->fingerprintSettings($page, $path, $settings, $areas);
+        $inputsForHash = [$fingerprintSettings, $data, $adapterHashes, hash_file('sha256', __FILE__),
             hash_file('sha256', __DIR__ . '/EditorialHtml.php'), hash_file('sha256', __DIR__ . '/ExportStore.php'),
             hash_file('sha256', $settings['dependency_lock'])];
         $fingerprint = hash('sha256', serialize($inputsForHash));
@@ -341,6 +342,19 @@ final class ArticleSource
     {
         // Concrete stores scalar configuration in a text column. Only explicit opt-in counts.
         return in_array($settings['resource_content'] ?? null, [true, 1, '1'], true);
+    }
+
+    private function fingerprintSettings(Page $page, string $path, array $settings, array $areas): array
+    {
+        // Keep the pre-option fingerprint unless the switch actually adds an area.
+        // Selection and guest checks above always use the full, live configuration.
+        if (array_key_exists('resource_content', $settings)) {
+            unset($settings['resource_content']);
+            if ($areas !== $this->areas($page, $path, $settings)) {
+                $settings['resource_content'] = true;
+            }
+        }
+        return $settings;
     }
 
     private function areas(Page $page, string $path, array $settings): array

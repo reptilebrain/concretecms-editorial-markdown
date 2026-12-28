@@ -175,6 +175,7 @@ Enabling it appends only the local **Resource Content** area on pages of type
 An explicit path profile takes precedence. A configured type profile or an
 existing global selection of Resource Content removes the Dashboard choice.
 To undo the selection, choose **Use selected areas only** and save.
+Changing this option alone keeps exports with the same selected areas available.
 Refresh stored exports after either change. Existing guest checks apply to
 the page, areas, blocks and referenced files.
 

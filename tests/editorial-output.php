@@ -377,6 +377,24 @@ namespace {
     assertEditorialOutput($areas->invoke($source, $resource, '/resources/two', $profile) === ['Main'], 'Resource Content remained enabled.');
     $profile['areas'][] = 'Resource Content';
     assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Duplicate area choice.');
+    $fingerprintSettings = new \ReflectionMethod($source, 'fingerprintSettings');
+    $effective = static function (Page $page, array $settings) use ($fingerprintSettings, $source, $areas, $path): array {
+        $selected = $areas->invoke($source, $page, $path, $settings);
+        return $fingerprintSettings->invoke($source, $page, $path, $settings, $selected);
+    };
+    $base = ['use_sitemap' => true, 'areas' => ['Main'], 'unsupported_blocks' => 'strict'];
+    foreach ([$base, $base + ['area_profiles' => [$path => ['Resource Content']]],
+        $base + ['area_profiles' => ['type:resource' => ['Main']]], $profile] as $settings) {
+        foreach ([new Page(), $resource] as $page) {
+            $changes = $page === $resource && $settings === $base;
+            foreach (['0', false, 'false', '1', 1, true] as $flag) {
+                $expected = $changes && in_array($flag, ['1', 1, true], true)
+                    ? $settings + ['resource_content' => true] : $settings;
+                assertEditorialOutput($effective($page, ['resource_content' => $flag] + $settings) === $expected,
+                    'Resource switch must affect only documents whose selected areas change.');
+            }
+        }
+    }
     $byline = new \ReflectionMethod($source, 'publicByline');
     $author = $byline->invoke($source, new Page(), new Block($core . '/blocks/page_title/templates/byline.php'));
     assertEditorialOutput($author === 'Published Article Author', 'The public Concrete byline was not used.');
