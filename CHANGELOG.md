@@ -4,6 +4,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.6.2 - Release candidate
+
 ### Fixed
 
 - Preserve phone links containing spaces or encoded spaces in Content and static HTML blocks.
