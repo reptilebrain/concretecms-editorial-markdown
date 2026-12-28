@@ -6,7 +6,7 @@ namespace Concrete\Package\EditorialMarkdown\Src;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1 and 0.6.2 exports while the normal worker catches up.
+// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2 and 0.6.3 exports while the normal worker catches up.
 final class PreviousExport
 {
     private const CURRENT_HTML = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
@@ -15,6 +15,7 @@ final class PreviousExport
     private const PRIOR_STATIC = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
     private const HTML_061 = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
     private const PRIOR_HTML = 'aa7a191d523b8b4c9492a8cc3ef1ae1cfed60fdb8333eea10015716ec0c288b6';
+    private const SOURCE_063 = '0dc4d8205bffb41fa3c2df33a3603ef66c41db1b5e61dac8bcda746959e4b8a9';
     private const SOURCE = '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8';
     private const STORE = '789c5b211ba88008bc9abcc4de9b48640668397a16a43dbf7ad6d06d832a3f17';
     private const CORE = '7fde97a01a6b70901663ccb406a61493bb29cd3629e5d2f41b5be44dad2885f7';
@@ -30,6 +31,11 @@ final class PreviousExport
         $stockHtml = isset($adapters['html']) && !array_key_exists('html', $settings['block_converters'] ?? []);
         if ($stockHtml && $adapters['html'] !== self::CURRENT_STATIC) {
             return false;
+        }
+        // Tree-only navigation changed ArticleSource, not the document payload.
+        $inputs[3] = self::SOURCE_063;
+        if (hash('sha256', serialize($inputs)) === $fingerprint) {
+            return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
         }
         // 0.6.2 used the current static adapter and the previous renderer.
         $inputs[4] = self::HTML_062;

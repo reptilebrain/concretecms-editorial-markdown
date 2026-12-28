@@ -201,6 +201,31 @@ final class ArticleSource
         ?SelectionCheck $selection = null,
         ?array $published = null,
     ): ?array {
+        return $this->inspect($settings, $discovery, $selection, $published, false);
+    }
+
+    // Only the explicit no-content outcome can supply a section. A failed
+    // permission, file, selection or collision check must never supply a label.
+    public function navigationNode(string $path): ?array
+    {
+        $settings = $this->settings();
+        if (empty($settings['use_sitemap']) || !empty($settings['html_only'])) {
+            return null;
+        }
+        try {
+            return $this->inspect(['article_path' => $path] + $settings, true, null, null, true);
+        } catch (EditorialFileUnavailable | ExportCollision) {
+            return null;
+        }
+    }
+
+    private function inspect(
+        ?array $settings,
+        bool $discovery,
+        ?SelectionCheck $selection,
+        ?array $published,
+        bool $navigation,
+    ): ?array {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
             throw new \RuntimeException('Export requires an enabled pilot and an anonymous context.');
@@ -266,10 +291,19 @@ final class ArticleSource
             }
         }
         // Neither separators nor omission markers make a page readable.
-        if ($inputs && !array_filter(array_column($inputs, 2), static fn($html) => $html !== null && $html !== '<hr>')) {
-            return null;
+        $empty = $inputs
+            ? !array_filter(array_column($inputs, 2), static fn($html) => $html !== null && $html !== '<hr>')
+            : !in_array($path, $settings['metadata_only_paths'] ?? [], true);
+        if ($navigation) {
+            return $empty ? [
+                'id' => (int) $page->getCollectionID(),
+                'version' => (int) $page->getVersionID(),
+                'up' => (int) $page->getCollectionParentID(),
+                'title' => $page->getCollectionName(),
+                'url' => $url,
+            ] : null;
         }
-        if (!$inputs && !in_array($path, $settings['metadata_only_paths'] ?? [], true)) {
+        if ($empty) {
             return null;
         }
         $data = [

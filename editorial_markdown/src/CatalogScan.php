@@ -72,7 +72,7 @@ final class CatalogScan
             [$children] = self::verified(['tree' => true, 'trail' => array_keys($candidates),
                 'limit' => TreeIndex::CANDIDATES], 0, front: true);
             foreach ($children as $id => $child) {
-                if (($candidates[$id] ?? null) === $child['up']) {
+                if (isset($child['markdown']) && ($candidates[$id] ?? null) === $child['up']) {
                     $found[$child['up']] = true;
                 }
             }
@@ -160,6 +160,11 @@ final class CatalogScan
                 }
                 $after = $id;
                 if (!isset($records[$id])) {
+                    // A missing export is not proof of public access. Never fall
+                    // back here when a ready document fails verification below.
+                    if (!empty($params['tree']) && ($node = self::navigationNode($list, $row, (int) $site->getSiteHomePageID(), $grouped))) {
+                        $items[$id] = $node;
+                    }
                     continue;
                 }
                 // Keep PageList's RECENT permission context for drafts and scheduled versions.
@@ -230,6 +235,26 @@ final class CatalogScan
         }
 
         return [$items, $after, $more];
+    }
+
+    private static function navigationNode(PageList $list, array $row, int $home, bool $grouped): ?array
+    {
+        $page = $list->getResult($row);
+        if (!$page || $page->isError() || !$list->checkPermissions($page)) {
+            return null;
+        }
+        $id = (int) $row['cID'];
+        $path = ExportReader::canonicalPath($page->getCollectionPath(), $id, $home);
+        if ($path === null || $path === '/index') {
+            return null;
+        }
+        $node = app(ArticleSource::class)->navigationNode($path);
+        if (!$node || $node['id'] !== $id || $node['version'] !== (int) $page->getVersionID()
+            || ($grouped && $node['version'] !== (int) $row['catalogVersion'])
+            || strlen(json_encode($node, JSON_THROW_ON_ERROR)) > 64000) {
+            return null;
+        }
+        return $node;
     }
 
     // Match Concrete's RECENT ordering. Only Core decides which version is ACTIVE.

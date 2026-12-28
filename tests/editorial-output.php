@@ -250,8 +250,17 @@ namespace {
     $digest = hash('sha256', json_encode(['Optics', '/optics'], JSON_THROW_ON_ERROR));
     $live = $legacy;
     $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
+    $live[3] = '0dc4d8205bffb41fa3c2df33a3603ef66c41db1b5e61dac8bcda746959e4b8a9';
     $prior = $live;
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
+    $v063 = $live;
+    $live[3] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php');
+    $hash063 = hash('sha256', serialize($v063));
+    assertEditorialOutput(PreviousExport::matches($live, $hash063, $digest), 'Lost unchanged 0.6.3 export.');
+    assertEditorialOutput(!PreviousExport::matches($live, $hash063, str_repeat('0', 64)), 'Changed 0.6.3 bytes accepted.');
+    $changedNode = $live;
+    $changedNode[1]['version']++;
+    assertEditorialOutput(!PreviousExport::matches($changedNode, $hash063, $digest), 'Changed 0.6.3 version accepted.');
     $released = $prior;
     $released[4] = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
     assertEditorialOutput(PreviousExport::matches($live, hash('sha256', serialize($released)), $digest), 'Lost 0.6.1 export.');
@@ -259,6 +268,7 @@ namespace {
     $staticInputs = $live;
     $staticInputs[2]['html'] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php');
     $previous = $staticInputs;
+    $previous[3] = $v063[3];
     $previous[4] = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
     $previousHash = hash('sha256', serialize($previous));
     assertEditorialOutput(PreviousExport::matches($staticInputs, $previousHash, $digest), 'Lost unchanged 0.6.2 export.');

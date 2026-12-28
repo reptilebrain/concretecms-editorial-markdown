@@ -212,15 +212,19 @@ open its Markdown. For example, `/llms-index.txt?tree=products/cameras` shows
 the path from the home page to Cameras and lists its children. The site tree
 determines the hierarchy. Menus and Page List blocks do not change it.
 
-A title links to its Markdown document. **Explore** appears only after a child
+A document title links to its Markdown. A public section without readable
+blocks can appear as a plain title with **Explore** when it has a verified
+child document. Such sections have no **Read page** link and add no document
+to the complete index. **Explore** appears only after a child
 passes both guest checks. For a useful preview, give each section a short page
 description in Concrete. The index uses up to 140 characters of plain text.
 The extra check considers up to 50 child candidates shared across the current
 group. If no public child is confirmed within that budget, the section link
 may be missing even when public pages exist further down. For exhaustive discovery, follow **Complete index** on the first root response. Subsections and continuation responses omit that link. Each request still checks guest access.
 
-The home page and each ancestor must have a current guest-visible export.
-If any is missing, the branch returns 404. A child with independent permissions
+The home page and each ancestor must pass both guest checks. A denied,
+excluded or unpublished ancestor blocks the branch. A failed check on an
+existing export cannot be used to turn it into a navigation link. A child with independent permissions
 can still have its own public Markdown document. Branches support up to eight
 path segments. Each branch automatically groups its children in page ID order, with up to 50
 candidates per response. For example, 51 eligible children give two groups of 50
