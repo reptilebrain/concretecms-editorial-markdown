@@ -4,7 +4,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
-## 0.6.2 - Release candidate
+### Fixed
+
+- Resolve local Concrete `view_inline` links by numeric file ID or UUID. Check the linked file and the enclosed picture independently before exporting either one.
+
+## 0.6.2 - 2026-12-28
 
 ### Fixed
 

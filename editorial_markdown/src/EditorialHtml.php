@@ -128,7 +128,7 @@ final class EditorialHtml
         foreach ($xpath->query('//concrete-picture') as $picture) {
             // DOMDocument normalizes the editor's fID attribute to lowercase.
             $id = $picture->getAttribute('fid');
-            if (!preg_match('~^(?:[1-9][0-9]*|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$~iD', $id)) {
+            if (!self::validFileId($id)) {
                 throw new EditorialFileUnavailable('Invalid editorial picture reference.');
             }
             $image = $doc->createElement('img');
@@ -184,6 +184,14 @@ final class EditorialHtml
         return 'tel:' . str_replace([' ', '%20', "\u{00A0}"], '', $parts[1]) . $parts[2];
     }
 
+    private static function validFileId(string $id): bool
+    {
+        if (ctype_digit($id)) {
+            return (int) $id > 0 && (string) (int) $id === $id;
+        }
+        return (bool) preg_match('~^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$~iD', $id);
+    }
+
     private function resolve(string $value, ?FileVersion $figure = null): string
     {
         if (preg_match('~^\{CCM:FID_(?:DL_)?([0-9]+|[a-f0-9-]{36})\}$~iD', $value, $match)) {
@@ -208,6 +216,12 @@ final class EditorialHtml
             return rtrim((string) $page->getSite()->getSiteCanonicalURL(), '/') . ($page->getCollectionPath() ?: '/') . ($match[3] ?? '');
         }
         $value = str_replace('{CCM:BASE_URL}', $this->origin, $value);
+        // Concrete stores inline file links separately from the enclosed picture.
+        $path = str_starts_with($value, $this->origin . '/') ? substr($value, strlen($this->origin)) : $value;
+        if (preg_match('~^/(?:index[.]php/)?download_file/view_inline/([^/]+)$~D', $path, $match)
+            && self::validFileId($match[1])) {
+            return $this->resolve('{CCM:FID_' . $match[1] . '}');
+        }
         $url = $this->absolute($value);
         // Upload links must carry a native file ID so inherited permissions can be checked.
         $uri = new Uri($url);
