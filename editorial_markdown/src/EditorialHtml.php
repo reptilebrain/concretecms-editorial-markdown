@@ -14,7 +14,9 @@ use DOMElement;
 use DOMXPath;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
+use League\HTMLToMarkdown\Converter\ConverterInterface;
 use League\HTMLToMarkdown\Converter\TableConverter;
+use League\HTMLToMarkdown\ElementInterface;
 use League\HTMLToMarkdown\HtmlConverter;
 
 defined('C5_EXECUTE') or die('Access Denied.');
@@ -124,8 +126,13 @@ final class EditorialHtml
             $entry->parentNode->replaceChild($group, $entry);
         }
         foreach ($xpath->query('//concrete-picture') as $picture) {
+            // DOMDocument normalizes the editor's fID attribute to lowercase.
+            $id = $picture->getAttribute('fid');
+            if (!preg_match('~^(?:[1-9][0-9]*|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$~iD', $id)) {
+                throw new EditorialFileUnavailable('Invalid editorial picture reference.');
+            }
             $image = $doc->createElement('img');
-            $image->setAttribute('src', '{CCM:FID_' . $picture->getAttribute('fID') . '}');
+            $image->setAttribute('src', '{CCM:FID_' . $id . '}');
             $image->setAttribute('alt', $picture->getAttribute('alt'));
             if ($picture->hasAttribute('title')) {
                 $image->setAttribute('title', $picture->getAttribute('title'));
@@ -257,6 +264,17 @@ final class EditorialHtml
         require_once $autoload;
         $converter = new HtmlConverter(['header_style' => 'atx', 'strip_tags' => true, 'remove_nodes' => 'script style']);
         $converter->getEnvironment()->addConverter(new TableConverter());
+        $converter->getEnvironment()->addConverter(new class implements ConverterInterface {
+            public function getSupportedTags(): array
+            {
+                return ['figcaption'];
+            }
+
+            public function convert(ElementInterface $element): string
+            {
+                return "\n\n" . trim($element->getValue()) . "\n\n";
+            }
+        });
         $title = self::label($data['title']);
         $parts = [
             '# ' . $title,
@@ -281,6 +299,16 @@ final class EditorialHtml
                 LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
             );
             $xpath = new DOMXPath($doc);
+            // League treats markup inside code as literal HTML. Unwrap only editor formatting
+            // so escaped tags stay text and preformatted examples retain their original markup.
+            $formatting = '//code[not(ancestor::pre)]//*[self::span or self::b or self::strong or self::i'
+                . ' or self::em or self::u or self::s or self::mark or self::small or self::sub or self::sup]';
+            foreach ($xpath->query($formatting) as $wrapper) {
+                while ($wrapper->firstChild) {
+                    $wrapper->parentNode->insertBefore($wrapper->firstChild, $wrapper);
+                }
+                $wrapper->remove();
+            }
             foreach (iterator_to_array($xpath->query('//*[@id]|//a[@name]')) as $node) {
                 $ids = [$node->getAttribute('id')];
                 $node->removeAttribute('id');
@@ -333,6 +361,14 @@ final class EditorialHtml
                         $heading->insertBefore($wrapper->firstChild, $wrapper);
                     }
                     $heading->removeChild($wrapper);
+                }
+            }
+            // Indentation between the media and caption would become a literal Markdown space.
+            foreach ($xpath->query('//figure/figcaption') as $caption) {
+                foreach ([$caption->previousSibling, $caption->nextSibling] as $space) {
+                    if ($space instanceof \DOMText && trim($space->data) === '') {
+                        $space->remove();
+                    }
                 }
             }
             $body = $doc->getElementsByTagName('body')->item(0);

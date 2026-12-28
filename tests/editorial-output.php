@@ -21,9 +21,11 @@ namespace Concrete\Core\Entity\File {
         {
             return '/application/files/demo/original.jpg';
         }
+        public static bool $approved = true;
+
         public function isApproved(): bool
         {
-            return true;
+            return self::$approved;
         }
         public function getFileVersionID(): int
         {
@@ -52,6 +54,13 @@ namespace Concrete\Core\Entity\File {
 namespace Concrete\Core\File {
     final class File
     {
+        public const UUID = 'a0ab1234-1234-4123-a123-123456789abc';
+
+        public static function getByUUID(string $uuid): ?self
+        {
+            return $uuid === self::UUID ? new self() : null;
+        }
+
         public static function getByID(int $id): ?self
         {
             return $id === 12 ? new self() : null;
@@ -234,13 +243,18 @@ namespace {
         ['html_only' => true], ['title' => 'Optics', 'url' => '/optics', 'version' => 3],
         ['faq' => '7fde97a01a6b70901663ccb406a61493bb29cd3629e5d2f41b5be44dad2885f7',
             'page_list' => '8e74335c04f1b645d447bd0fb3308468c28ea9b51cfe371daceb1d6f61433ec3', 'custom' => 'adapter'],
-        '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8', 'renderer',
+        '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8', 'aa7a191d523b8b4c9492a8cc3ef1ae1cfed60fdb8333eea10015716ec0c288b6',
         '789c5b211ba88008bc9abcc4de9b48640668397a16a43dbf7ad6d06d832a3f17', 'lock',
     ];
     $fingerprint = hash('sha256', serialize($legacy));
     $digest = hash('sha256', json_encode(['Optics', '/optics'], JSON_THROW_ON_ERROR));
     $live = $legacy;
     $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
+    $prior = $live;
+    $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
+    $priorFingerprint = hash('sha256', serialize($prior));
+    assertEditorialOutput(PreviousExport::matches($live, $priorFingerprint, $digest), 'Unchanged 0.6.0 export lost.');
+    assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, str_repeat('0', 64)), 'Changed 0.6.0 body accepted.');
     assertEditorialOutput(PreviousExport::matches($live, $fingerprint, $digest), 'Unchanged export lost during upgrade.');
     assertEditorialOutput(!PreviousExport::matches($live, $fingerprint, str_repeat('0', 64)), 'Changed body accepted.');
     foreach ([0, 1, 2, 4, 6] as $i) {
@@ -250,6 +264,7 @@ namespace {
         } else {
             $modified[$i] = 'different';
         }
+        assertEditorialOutput(!PreviousExport::matches($modified, $priorFingerprint, $digest), 'Changed 0.6.0 inputs accepted.');
         assertEditorialOutput(!PreviousExport::matches($modified, $fingerprint, $digest), 'Changed export inputs accepted.');
     }
 
@@ -362,6 +377,16 @@ namespace {
         'author' => $author,
         'blocks' => [[1, 'content', $htmlBlock], [2, 'image', $image]],
     ];
+    $prior[0] = ['autoload' => $autoload];
+    $prior[1] = $data;
+    $prior[1]['blocks'] = [[1, 'content', '<p><code><span>example</span></code></p>']];
+    $live = $prior;
+    $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
+    $priorFingerprint = hash('sha256', serialize($prior));
+    $currentBody = EditorialHtml::markdown($live[1], $autoload);
+    $oldBody = str_replace('`example`', '`<span>example</span>`', $currentBody);
+    assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, hash('sha256', $oldBody)), 'Stale inline code accepted.');
+
     $partial = $data;
     $partial['blocks'] = [[1, 'content', '<p>Before</p>'], [2, 'private_handle', null], [3, 'content', '<p>After</p>']];
     $notice = '> Some content is only available on the original page.';
@@ -425,8 +450,82 @@ namespace {
 
     $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
     assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
-    $inline = $html->content('<concrete-picture fID="12" alt="Editorial alt" title="Editorial title" />');
-    assertEditorialOutput(str_contains($inline, 'alt="Editorial alt" title="Editorial title"'), 'Inline picture metadata was lost.');
+    foreach ([
+        'inline' => ['<p>Install <code><span>example-package</span></code> today.</p>', 'Install `example-package` today.'],
+        'nested' => ['<code><span><b>one</b> two</span></code>', '`one two`'],
+        'spaces' => ['<code><span>a  b</span></code>', '`a  b`'],
+        'entities' => ['<code><span>a &amp; b</span></code>', '`a & b`'],
+        'ticks' => ['<code><span>a`b</span></code>', '``a`b``'],
+        'literal' => ['<code>&lt;span&gt;</code>', '`<span>`'],
+        'fence' => ['<pre><code class="language-php">echo 1;</code></pre>', "```php\necho 1;\n```"],
+        'wrapped literal' => ['<code><span>&lt;span&gt;x&lt;/span&gt;</span></code>', '`<span>x</span>`'],
+        'hidden' => ['<code><span>a<em hidden>hidden</em><strong>b</strong></span></code>', '`ab`'],
+        'fenced markup' => ['<pre><code><span>one</span></code></pre>', "```\n<span>one</span>\n```"],
+    ] as $case => [$input, $expected]) {
+        $sample = $data;
+        $sample['author'] = '';
+        $sample['blocks'] = [[1, 'content', $html->content($input)]];
+        $actual = explode("\n\n", EditorialHtml::markdown($sample, $autoload), 4)[3];
+        assertEditorialOutput($actual === $expected . "\n", "Unexpected code output for $case.");
+    }
+
+    $panelUrl = 'https://example.test/panel.png';
+    $panel = '<img src="' . $panelUrl . '" alt="Panel">';
+    $panelMd = "![Panel]($panelUrl)";
+    foreach ([
+        'adjacent' => ["<figure>$panel<figcaption>Caption</figcaption></figure>", "$panelMd\n\nCaption"],
+        'whitespace' => ["<figure>$panel \n <figcaption>Caption</figcaption></figure>", "$panelMd\n\nCaption"],
+        'formatted' => ["<figure>$panel<figcaption><strong>Caption</strong></figcaption></figure>", "$panelMd\n\n**Caption**"],
+        'link' => ["<figure><a href=\"/detail\">$panel</a><figcaption>Caption</figcaption></figure>", "[$panelMd](https://example.test/detail)\n\nCaption"],
+        'no caption' => ["<figure>$panel</figure>", $panelMd],
+        'caption first' => ["<figure><figcaption>Caption</figcaption> \n $panel</figure>", "Caption\n\n$panelMd"],
+    ] as $case => [$input, $expected]) {
+        $sample = $data;
+        $sample['author'] = '';
+        $sample['blocks'] = [[1, 'content', $html->content($input)]];
+        $actual = explode("\n\n", EditorialHtml::markdown($sample, $autoload), 4)[3];
+        assertEditorialOutput($actual === $expected . "\n", "Unexpected figure output for $case.");
+    }
+
+    $pictureUrl = 'https://example.test/application/files/demo/original.jpg';
+    foreach (['fID="12"', 'fid="12"', 'FID="' . \Concrete\Core\File\File::UUID . '"'] as $reference) {
+        $parser = new EditorialHtml($sourceUrl, 'https://example.test');
+        $markup = '<concrete-picture ' . $reference . ' alt="Editorial alt" title="Editorial title" />';
+        $inline = $parser->content($markup);
+        assertEditorialOutput(str_contains($inline, 'src="' . $pictureUrl . '"'), 'Missing picture URL for ' . $reference);
+        assertEditorialOutput(($parser->files()[12][0] ?? null) === $pictureUrl, 'Missing approved file dependency.');
+        $sample = $data;
+        $sample['blocks'] = [[1, 'content', $inline]];
+        $expected = '![Editorial alt](' . $pictureUrl . ' "Editorial title")';
+        assertEditorialOutput(str_ends_with(EditorialHtml::markdown($sample, $autoload), $expected . "\n"), 'Wrong picture Markdown.');
+        Checker::$allowed = false;
+        try {
+            $parser->content($markup);
+            throw new RuntimeException('Revoked file remained available.');
+        } catch (EditorialFileUnavailable) {
+            // Access must be checked again even for the same parser.
+        } finally {
+            Checker::$allowed = true;
+        }
+        assertEditorialOutput($parser->content($markup) === $inline, 'Restored picture changed.');
+    }
+    \Concrete\Core\Entity\File\Version::$approved = false;
+    try {
+        $parser->content('<concrete-picture fID="12" />');
+        throw new RuntimeException('Unapproved picture exported.');
+    } catch (EditorialFileUnavailable) {
+        // A readable file still needs an approved version.
+    } finally {
+        \Concrete\Core\Entity\File\Version::$approved = true;
+    }
+    foreach (['99', '11111111-2222-4333-8444-555555555555', '', 'DL_12', '12}'] as $missing) {
+        try {
+            $parser->content('<concrete-picture fid="' . $missing . '"></concrete-picture>');
+            throw new RuntimeException('Unavailable picture accepted.');
+        } catch (EditorialFileUnavailable) {
+            // Missing and malformed references must not produce a destination.
+        }
+    }
     $data['author'] = '';
     assertEditorialOutput(!preg_match('/^By /m', EditorialHtml::markdown($data, $autoload)), 'Image credit was used as the article author.');
     $data['blocks'] = [[1, 'content', $html->content(

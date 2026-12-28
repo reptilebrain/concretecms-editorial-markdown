@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.6.1
+
+Upgrade from 0.6.0. Before the worker runs, verify guest revocation and check that unchanged documents remain available. Documents whose Markdown changed must stay unavailable until regenerated. Check numeric and UUID picture references, linked and native images, caption spacing and inline code. Revoke file access and verify empty 404 responses, then restore it and compare the published bytes.
+
 ## 0.6.0
 
 Upgrade from 0.5.2 with a running web server. Check that unchanged exports work before the next worker run and that guest revocation takes effect immediately in both export modes. Verify that reconciliation renews the fingerprint without changing the document. Check the first 50 candidates, the next page, a hidden parent, an empty first group and the link to the complete index. Verify that an existing `llms.txt` stays intact. Check Dashboard review progress, pause, resume and reset on desktop and mobile.
