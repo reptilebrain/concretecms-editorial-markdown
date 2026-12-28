@@ -151,9 +151,13 @@ New Dashboard configurations start in tolerant mode. Existing configurations wit
 
 Permission checks precede both omission and explicit ignores. Failed checks, unavailable required files, broken converter mappings and conversion exceptions still withhold the document. Explicitly ignored blocks such as Page Title and Legacy Form do not receive notices. Custom views of these additional blocks and randomly ordered Page Lists follow the unsupported block policy unless you register a converter.
 
-The standard HTML block accepts a limited set of static markup. Use balanced tags for paragraphs, headings, lists, quotes, code, emphasis, links and plain div or span wrappers. Line breaks can use `<br>` or `<br/>`. Use XML-compatible character references such as `&amp;` or numeric references. The converter also accepts `&nbsp;`. Only links can have an attribute, a quoted `href`. Native Concrete page and file references go through the same guest checks as Content blocks.
+The standard HTML block accepts balanced paragraphs, headings, lists, quotes, code, emphasis, links, plain div or span wrappers and simple tables with captions, row groups and cells. Use quoted attributes and complete character references such as `&aring;`, `&nbsp;` or `&#197;`. Both `<br>` and `<br/>` work. Ordinary HTML comments are discarded.
 
-If any part contains unsupported markup, the entire HTML block follows the selected policy. Examples include scripts, forms, embeds, comments, images, classes, styles and hidden elements. Use an Image block for images or register a reviewed converter for custom HTML. Dashboard applies the same markup checks when reporting unsupported blocks.
+- Links accept `href`, `target` (`_blank` or `_self`) and combinations of `noopener`, `noreferrer` and `nofollow` in `rel`. Native Concrete page and file references retain the same guest checks as Content blocks.
+- In both Content and HTML blocks, `tel:+46 8 123` and `tel:+46%208%20123` become `tel:+468123`. Keep extensions numeric, for example `;ext=12`.
+- Supported presentation classes are `lead`, `text-start`, `text-center`, `text-end`, `text-left`, `text-right`, `table`, `table-striped`, `table-bordered`, `table-hover` and `table-sm`. Use these only for public content. Markdown cannot reproduce your theme's CSS.
+
+Scripts, forms, embeds, conditional comments, images, unknown classes, styles and hidden elements still make the entire HTML block subject to the selected unsupported-block policy. Use an Image block for images or register a reviewed converter for custom HTML. Dashboard applies the same checks.
 
 Search is skipped by default after checking block access. It produces no omission notice and cannot qualify a page on its own. An explicit `block_converters` mapping for `search` overrides the default. An explicit `ignored_blocks` entry always takes precedence. Custom blocks retain their existing mappings and fallback policy.
 
@@ -172,6 +176,15 @@ The check uses saved settings and approved page versions, including selected lay
 Each affected row shows the page name, path, block names and technical handles. Strict mode identifies pages withheld by policy. In tolerant mode the browser requests each affected Markdown URL in turn, without cookies, using the current website origin. A returned omission notice indicates partial conversion. A 404 means the document is unavailable. Failed checks remain unverified. A missing notice can mean the stored export has not caught up. The check does not publish changes or run a background job.
 
 The report covers block support only. A listed page can be restricted or contain no readable text. After changing a block or adapter, update any stored exports and check the pages again.
+
+## Rate limiting public lists
+
+On large incremental sites, prefer section browsing for targeted discovery. Test the experimental tree on staging first. A complete incremental index verifies the whole site on each request. The private FPM verifier can reduce process overhead.
+
+- At the reverse proxy or CDN, give the complete index its own budget. Match the configured index path (default `/llms-index.txt`) separately from section requests with `tree`. Include the fallback route with `editorial_markdown=index` where applicable.
+- Give section browsing and `/markdown/pages` a separate, higher budget for sequential pagination. Cover the fallback `editorial_markdown=pages` route too. Count GET and HEAD. Group requests by trusted client address and route, ignoring cursor values when counting. Add an overall concurrency limit based on available PHP workers.
+- Start in observation mode. Measure ordinary browsing bursts, complete-index latency and worker saturation before enforcing limits. Return HTTP 429 with `Retry-After` when a client exceeds its budget. Check that normal pagination still works.
+- Preserve `no-store` and bypass shared caches. Test withdrawal and immediate revocation before regeneration. Rate limiting must leave guest checks in place.
 
 ## Experimental tree index
 
@@ -202,8 +215,7 @@ passes both guest checks. For a useful preview, give each section a short page
 description in Concrete. The index uses up to 140 characters of plain text.
 The extra check considers up to 50 child candidates shared across the current
 group. If no public child is confirmed within that budget, the section link
-may be missing even when public pages exist further down. Every section includes the same **Complete index** link for exhaustive discovery. The section URL still checks access on every
-request.
+may be missing even when public pages exist further down. For exhaustive discovery, follow **Complete index** on the first root response. Subsections and continuation responses omit that link. Each request still checks guest access.
 
 The home page and each ancestor must have a current guest-visible export.
 If any is missing, the branch returns 404. A child with independent permissions

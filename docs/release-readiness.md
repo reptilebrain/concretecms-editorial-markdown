@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.6.2 preparation
+
+Upgrade from 0.6.1. Before reconciliation, check an unchanged static HTML block, a changed phone link and revoked file access. Only the unchanged document should remain available. Regenerate and verify the phone link, named entities, tables and comment removal. Check hidden and unsupported blocks under both policies. Verify the complete index link in generated discovery and the initial root, its absence on subsequent groups and child sections, and live guest revocation.
+
 ## 0.6.1
 
 Upgrade from 0.6.0. Before the worker runs, verify guest revocation and check that unchanged documents remain available. Documents whose Markdown changed must stay unavailable until regenerated. Check numeric and UUID picture references, linked and native images, caption spacing and inline code. Revoke file access and verify empty 404 responses, then restore it and compare the published bytes.

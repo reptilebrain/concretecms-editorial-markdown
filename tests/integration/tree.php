@@ -17,7 +17,7 @@ $version = $db->fetchOne('SELECT pkgVersion FROM Packages WHERE pkgHandle = ?', 
 $path = $directory . '/tree-state';
 
 if ($action === 'tree-before') {
-    if ($version !== '0.6.0') {
+    if ($version !== '0.6.1') {
         throw new RuntimeException('Unexpected previous package.');
     }
     app('config')->save('concrete.seo.url_rewriting', true);
@@ -28,6 +28,7 @@ if ($action === 'tree-before') {
         'cName' => 'Optics', 'cHandle' => 'optics', 'cDescription' => 'Compare lenses.',
     ], Template::getByHandle('full'));
     $folder->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Optics catalogue.</p>']);
+    $folder->addBlock(BlockType::getByHandle('html'), 'Main', ['content' => '<p>Static optics guide.</p>']);
     $folder->setAttribute('editorial_markdown_export', 'Include');
     $folder->getVersionObject()->approve();
     $other = $home->add(Type::getByHandle('page'), [
@@ -35,6 +36,13 @@ if ($action === 'tree-before') {
     ], Template::getByHandle('full'));
     $other->addBlock(BlockType::getByHandle('content'), 'Main', ['content' => '<p>Tripod catalogue.</p>']);
     $other->getVersionObject()->approve();
+    $phone = $home->add(Type::getByHandle('page'), [
+        'cName' => 'Phone', 'cHandle' => 'phone',
+    ], Template::getByHandle('full'));
+    $phone->addBlock(BlockType::getByHandle('content'), 'Main', [
+        'content' => '<p>Telephone service. <a href="tel:+46 8 123">Call</a></p>',
+    ]);
+    $phone->getVersionObject()->approve();
     $runtime = DIR_BASE . '/packages/editorial_markdown/runtime/vendor';
     $bundled = is_file($runtime . '/autoload.php');
     $config->save('editorial_markdown::pilot', [
@@ -100,6 +108,12 @@ if ($action === 'tree-seed') {
             'cName' => 'Lens ' . $i, 'cHandle' => 'lens-' . $i,
         ], Template::getByHandle('full'));
         $child->addBlock($content, 'Main', ['content' => "<p>Lens manual {$i}.</p>"]);
+        if ($i === 51) {
+            $child->addBlock(BlockType::getByHandle('html'), 'Main', [
+                'content' => '<!-- internal note --><table class="table"><tr><th>Place</th></tr>'
+                    . '<tr><td>Sm&aring;land</td></tr></table><p><a target="_blank" href="tel:+46%208%20123">Desk</a></p>',
+            ]);
+        }
         $child->getVersionObject()->approve();
     }
     return 0;

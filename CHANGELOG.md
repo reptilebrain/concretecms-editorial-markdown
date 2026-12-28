@@ -4,7 +4,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
-## 0.6.1 - Release candidate
+## 0.6.2 - Release candidate
+
+### Fixed
+
+- Preserve phone links containing spaces or encoded spaces in Content and static HTML blocks.
+- Convert simple tables, named entities and selected presentation and link attributes. Discard ordinary comments.
+
+### Changed
+
+- Keep the complete index link on the first tree root response and in generated discovery, omitting it from subsections and continuation responses. Document rate limiting for public lists.
+
+## 0.6.1 - 2026-12-28
 
 ### Fixed
 
