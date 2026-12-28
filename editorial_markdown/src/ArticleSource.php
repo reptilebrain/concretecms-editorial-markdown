@@ -337,6 +337,12 @@ final class ArticleSource
             && !in_array('Resource Content', $settings['areas'] ?? [], true);
     }
 
+    public static function resourceContentEnabled(array $settings): bool
+    {
+        // Concrete stores scalar configuration in a text column. Only explicit opt-in counts.
+        return in_array($settings['resource_content'] ?? null, [true, 1, '1'], true);
+    }
+
     private function areas(Page $page, string $path, array $settings): array
     {
         $type = $page->getCollectionTypeHandle();
@@ -345,7 +351,7 @@ final class ArticleSource
             return $profile;
         }
         $areas = $settings['areas'];
-        if ($type === 'resource' && ($settings['resource_content'] ?? false) === true
+        if ($type === 'resource' && self::resourceContentEnabled($settings)
             && self::canChooseResourceContent($settings)) {
             $areas[] = 'Resource Content';
         }

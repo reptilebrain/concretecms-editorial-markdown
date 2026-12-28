@@ -381,7 +381,7 @@ final class EditorialMarkdown extends DashboardPageController
                 if ($choice === '1') {
                     $settings['resource_content'] = true;
                 } else {
-                    unset($settings['resource_content']);
+                    $settings['resource_content'] = '0';
                 }
             }
             $settings['unsupported_blocks'] = $policy;

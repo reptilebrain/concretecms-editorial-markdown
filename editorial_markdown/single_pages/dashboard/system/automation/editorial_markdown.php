@@ -89,8 +89,8 @@ $copy = static function (string $id, string $label): void {
             <div class="mb-3">
                 <?= $form->label('resource_content', t('Include Resource Content')) ?>
                 <select id="resource_content" name="resource_content" class="form-select" aria-describedby="resource-content-help">
-                    <option value="0"<?= empty($settings['resource_content']) ? ' selected' : '' ?>><?= t('Use selected areas only') ?></option>
-                    <option value="1"<?= !empty($settings['resource_content']) ? ' selected' : '' ?>><?= t('Also include Resource Content on Resource pages') ?></option>
+                    <option value="0"<?= !ArticleSource::resourceContentEnabled($settings) ? ' selected' : '' ?>><?= t('Use selected areas only') ?></option>
+                    <option value="1"<?= ArticleSource::resourceContentEnabled($settings) ? ' selected' : '' ?>><?= t('Also include Resource Content on Resource pages') ?></option>
                 </select>
                 <p id="resource-content-help" class="form-text"><?= t('Review the text before enabling this for all Resource pages. Page-specific area profiles take precedence. Guest permissions still apply.') ?></p>
             </div>

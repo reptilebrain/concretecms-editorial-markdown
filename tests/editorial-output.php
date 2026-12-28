@@ -357,8 +357,14 @@ namespace {
     $profile = ['use_sitemap' => true, 'areas' => ['Main']];
     $path = '/resources/one';
     assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main'], 'Resource Content must be opt-in.');
-    $profile['resource_content'] = true;
-    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main', 'Resource Content'], 'Unexpected resource areas.');
+    foreach ([false, null, 0, '0', 'false', 'true', '01', 'yes', 2, ['1']] as $value) {
+        $profile['resource_content'] = $value;
+        assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main'], 'Unexpected Resource Content opt-in.');
+    }
+    foreach ([true, 1, '1'] as $value) {
+        $profile['resource_content'] = $value;
+        assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main', 'Resource Content'], 'Unexpected resource areas.');
+    }
     assertEditorialOutput($areas->invoke($source, new Page(), $path, $profile) === ['Main'], 'Expanded a different page type.');
     $profile['area_profiles']['type:resource'] = ['Custom'];
     assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Custom type profile was editable.');
