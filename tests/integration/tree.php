@@ -17,7 +17,7 @@ $version = $db->fetchOne('SELECT pkgVersion FROM Packages WHERE pkgHandle = ?', 
 $path = $directory . '/tree-state';
 
 if ($action === 'tree-before') {
-    if ($version !== '0.6.1') {
+    if ($version !== '0.6.2') {
         throw new RuntimeException('Unexpected previous package.');
     }
     app('config')->save('concrete.seo.url_rewriting', true);

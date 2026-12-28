@@ -1,6 +1,10 @@
 # Release readiness
 
-## 0.6.2 preparation
+## 0.6.3 preparation
+
+Upgrade from 0.6.2 with a running server. Verify unchanged phone links before reconciliation. Import two approved files and check numeric and UUID links, including a link that targets a different file from its image. Revoke guest access to each file separately. Require empty 404 responses and immediate removal from the complete index for every affected document. Restore access and compare the original Markdown bytes before running another export.
+
+## 0.6.2
 
 Upgrade from 0.6.1. Before reconciliation, check an unchanged static HTML block, a changed phone link and revoked file access. Only the unchanged document should remain available. Regenerate and verify the phone link, named entities, tables and comment removal. Check hidden and unsupported blocks under both policies. Verify the complete index link in generated discovery and the initial root, its absence on subsequent groups and child sections, and live guest revocation.
 
