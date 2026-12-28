@@ -165,6 +165,8 @@ Search is skipped by default after checking block access. It produces no omissio
 
 Google Map links to Google Maps using the coordinates exposed by the standard template. The link uses the public title or “Google Maps” when no title is set. The converter makes no external requests and omits the saved address. Horizontal Rule becomes a Markdown thematic break. Separators alone do not qualify a page for export.
 
+Atomik support covers the stock Feature stacked and stacked primary views, Feature Link, Testimonial circle and hero, and Page List blog entry grid and resource list. The converter checks the resolved files against the reviewed Concrete 9.5.8 originals. Modified views require a separate converter. Cards link to guest-visible pages using the matching stock summary template. Resource cards include descriptions. Blog cards omit descriptions. Forms, icons and card thumbnails are omitted. Enabling Resource Content remains a separate choice for the documents behind the links.
+
 Page List uses the first batch of guest-visible entries and respects the name, description and truncation settings. It skips aliases and explicitly excluded pages. A change to a listed page can invalidate a stored document containing the list. That document may return 404 until a background export refreshes it. Rebuild stored exports after upgrading.
 
 ## Review Resource pages

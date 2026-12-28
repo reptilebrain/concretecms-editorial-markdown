@@ -209,6 +209,7 @@ namespace {
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
+    use Concrete\Package\EditorialMarkdown\Src\AtomikConverter;
     use Concrete\Package\EditorialMarkdown\Src\CoreBlockConverter;
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
@@ -229,6 +230,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/AtomikConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/DirectCatalog.php';
     require dirname(__DIR__) . '/editorial_markdown/src/TreeIndex.php';
@@ -834,6 +836,32 @@ namespace {
     $feature = $convert('feature');
     assertEditorialOutput(str_contains($feature, 'Service') && !str_contains($feature, 'script'), 'Unsafe feature markup.');
     assertEditorialOutput(!str_contains($convert('testimonial'), 'Hidden'), 'Hidden company exposed.');
+    $atomikView = static function (string $template, string $type, array $fields) use ($controller, $html): string {
+        $copy = clone $controller;
+        $copy->record = (object) ($fields + (array) $controller->record);
+        $class = new ReflectionClass(AtomikConverter::class);
+        $adapter = $class->newInstanceWithoutConstructor();
+        $class->getConstructor()->invoke($adapter, $template, $copy);
+        return $adapter->convert(new Block('', $type, $copy), $html);
+    };
+    foreach (['stacked.php', 'stacked_primary.php'] as $name) {
+        $stacked = $atomikView($name, 'feature', ['internalLinkCID' => 0, 'fID' => 99999]);
+        assertEditorialOutput(str_contains($stacked, 'Workshop') && !str_contains($stacked, 'script')
+            && !str_contains($stacked, '<img'), 'Incorrect stacked feature.');
+    }
+    $button = $atomikView('view.php', 'feature_link', [
+        'buttonExternalLink' => 'https://example.org/details', 'buttonInternalLinkCID' => 0,
+        'buttonText' => 'Learn more', 'body' => '<p>Topic</p>', 'fID' => 99999,
+    ]);
+    assertEditorialOutput(str_contains($button, 'Topic') && str_contains($button, 'Learn more')
+        && str_contains($button, 'https://example.org/details') && !str_contains($button, 'Workshop'), 'Wrong feature link.');
+    foreach (['testimonial_circle.php', 'hero_testimonial.php'] as $name) {
+        $credit = $atomikView($name, 'testimonial', ['paragraph' => ' ', 'awardImageID' => $name === 'testimonial_circle.php' ? 99999 : 0]);
+        assertEditorialOutput(str_contains($credit, 'Sam') && !str_contains($credit, 'Hidden')
+            && !str_contains($credit, 'blockquote'), 'Empty or hidden testimonial fields.');
+    }
+    assertEditorialOutput(AtomikConverter::resolve(new Block(__FILE__), 'feature_link', __FILE__) === null,
+        'Site overrides must not inherit Atomik field visibility.');
     assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
     $controller->record->latitude = 0;
     $controller->record->longitude = -12.5;

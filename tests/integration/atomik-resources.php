@@ -38,7 +38,35 @@ function documentLinks(string $body): array
 $afterRemoval = in_array($phase, ['removed', 'refreshed'], true);
 $enabled = !$afterRemoval && !in_array($phase, ['default', 'disabled'], true);
 $tree = $enabled && $phase !== 'direct';
-requestResource('/resources.md', 404);
+// The stock list links to public pages even when their Resource Content area is not selected.
+// A revoked page makes the previous list stale until access returns or it is rebuilt.
+$stale = $phase === 'deny-page';
+$cards = requestResource('/resources.md', $stale ? 404 : 200);
+if (!$stale) {
+    foreach (['one', 'two', 'three', 'four', 'five', 'six'] as $name) {
+        if (!str_contains($cards, '/resources/resource-' . $name)) {
+            throw new RuntimeException("Missing resource card $name");
+        }
+    }
+}
+if ($phase === 'direct' || $phase === 'incremental') {
+    $examples = [
+        '/index.md' => ['Ideate', 'Create', 'Iterate', 'Fabian Rodriguez', 'Leverage agile frameworks'],
+        '/about.md' => ['Show off some features', 'Leverage agile frameworks'],
+        '/about/services.md' => ['Quality', 'Design', 'Development', 'Security', 'Amanda Johnson', 'Sam Heinz'],
+        '/blog-search.md' => ['tips-build-beautiful-blog', 'new-product-launch', 'more-fine-posts-here',
+            'heres-tip-you-might-not-know', 'freshen-up-your-website', 'meet-our-new-hires'],
+    ];
+    foreach ($examples as $url => $strings) {
+        $text = requestResource($url, 200);
+        foreach ($strings as $string) {
+            if (!str_contains($text, $string)) {
+                throw new RuntimeException("Missing Atomik field $string at $url");
+            }
+        }
+    }
+    echo "Verified Atomik templates $phase\n";
+}
 $visibility = [];
 foreach (['one', 'two', 'three', 'four', 'five', 'six'] as $name) {
     $path = '/resources/resource-' . $name . '.md';
@@ -63,12 +91,13 @@ foreach (['one', 'two', 'three', 'four', 'five', 'six'] as $name) {
     }
 }
 $index = requestResource('/llms-index.txt', 200);
-$section = $tree ? requestResource('/llms-index.txt?tree=resources', 200) : '';
-if (str_contains($section, '[Read page]') || str_contains($section, '/resources.md')) {
+$section = $tree ? requestResource('/llms-index.txt?tree=resources', $stale ? 404 : 200) : '';
+if (str_contains($index, '/resources.md') !== !$stale
+    || ($tree && !$stale && (!str_contains($section, '[Read page]') || !str_contains($section, '/resources.md')))) {
     throw new RuntimeException('Unexpected Resource parent document');
 }
 foreach ($visibility as $path => $visible) {
-    if (str_contains($index, $path) !== $visible || ($tree && str_contains($section, $path) !== $visible)) {
+    if (str_contains($index, $path) !== $visible || ($tree && !$stale && str_contains($section, $path) !== $visible)) {
         throw new RuntimeException("Index disagreement $path");
     }
 }
@@ -78,7 +107,7 @@ if ($afterRemoval) {
     $actual = documentLinks($index);
     sort($expected);
     sort($actual);
-    if (count($expected) !== 12 || $actual !== $expected) {
+    if (count($expected) !== 13 || $actual !== $expected) {
         throw new RuntimeException('Unexpected remaining index membership');
     }
     foreach ($expected as $url) {

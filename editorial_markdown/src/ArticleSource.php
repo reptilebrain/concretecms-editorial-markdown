@@ -393,7 +393,7 @@ final class ArticleSource
             || ($type === 'search' && !array_key_exists($type, $settings['block_converters'] ?? []));
     }
 
-    private function converter(Block $block, string $type, array $settings): string|StaticHtmlConverter|null
+    private function converter(Block $block, string $type, array $settings): string|BlockConverter|null
     {
         if (array_key_exists($type, $settings['block_converters'] ?? [])) {
             return $settings['block_converters'][$type] ?? '';
@@ -404,13 +404,16 @@ final class ArticleSource
             'html' => StaticHtmlConverter::class,
             default => null,
         };
-        if (!$class) {
+        if (!$class && $type !== 'feature_link') {
             return null;
         }
         // Custom views may deliberately withhold fields shown by the default template.
         $view = (new BlockViewTemplate($block))->getTemplate();
-        if (!$view || !realpath($view) || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+        if (!$view || !realpath($view)) {
             return null;
+        }
+        if (!$class || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+            return AtomikConverter::resolve($block, $type, $view);
         }
         if ($type === 'html') {
             $controller = $this->scanning ? $this->placements?->htmlController($block) : null;
