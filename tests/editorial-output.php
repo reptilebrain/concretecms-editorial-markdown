@@ -434,6 +434,25 @@ namespace {
 
     $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
     assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
+    foreach ([
+        'inline' => ['<p>Install <code><span>example-package</span></code> today.</p>', 'Install `example-package` today.'],
+        'nested' => ['<code><span><b>one</b> two</span></code>', '`one two`'],
+        'spaces' => ['<code><span>a  b</span></code>', '`a  b`'],
+        'entities' => ['<code><span>a &amp; b</span></code>', '`a & b`'],
+        'ticks' => ['<code><span>a`b</span></code>', '``a`b``'],
+        'literal' => ['<code>&lt;span&gt;</code>', '`<span>`'],
+        'fence' => ['<pre><code class="language-php">echo 1;</code></pre>', "```php\necho 1;\n```"],
+        'wrapped literal' => ['<code><span>&lt;span&gt;x&lt;/span&gt;</span></code>', '`<span>x</span>`'],
+        'hidden' => ['<code><span>a<em hidden>hidden</em><strong>b</strong></span></code>', '`ab`'],
+        'fenced markup' => ['<pre><code><span>one</span></code></pre>', "```\n<span>one</span>\n```"],
+    ] as $case => [$input, $expected]) {
+        $sample = $data;
+        $sample['author'] = '';
+        $sample['blocks'] = [[1, 'content', $html->content($input)]];
+        $actual = explode("\n\n", EditorialHtml::markdown($sample, $autoload), 4)[3];
+        assertEditorialOutput($actual === $expected . "\n", "Unexpected code output for $case.");
+    }
+
     $panelUrl = 'https://example.test/panel.png';
     $panel = '<img src="' . $panelUrl . '" alt="Panel">';
     $panelMd = "![Panel]($panelUrl)";

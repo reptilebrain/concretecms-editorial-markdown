@@ -299,6 +299,16 @@ final class EditorialHtml
                 LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
             );
             $xpath = new DOMXPath($doc);
+            // League treats markup inside code as literal HTML. Unwrap only editor formatting
+            // so escaped tags stay text and preformatted examples retain their original markup.
+            $formatting = '//code[not(ancestor::pre)]//*[self::span or self::b or self::strong or self::i'
+                . ' or self::em or self::u or self::s or self::mark or self::small or self::sub or self::sup]';
+            foreach ($xpath->query($formatting) as $wrapper) {
+                while ($wrapper->firstChild) {
+                    $wrapper->parentNode->insertBefore($wrapper->firstChild, $wrapper);
+                }
+                $wrapper->remove();
+            }
             foreach (iterator_to_array($xpath->query('//*[@id]|//a[@name]')) as $node) {
                 $ids = [$node->getAttribute('id')];
                 $node->removeAttribute('id');
