@@ -124,8 +124,13 @@ final class EditorialHtml
             $entry->parentNode->replaceChild($group, $entry);
         }
         foreach ($xpath->query('//concrete-picture') as $picture) {
+            // DOMDocument normalizes the editor's fID attribute to lowercase.
+            $id = $picture->getAttribute('fid');
+            if (!preg_match('~^(?:[1-9][0-9]*|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$~iD', $id)) {
+                throw new EditorialFileUnavailable('Invalid editorial picture reference.');
+            }
             $image = $doc->createElement('img');
-            $image->setAttribute('src', '{CCM:FID_' . $picture->getAttribute('fID') . '}');
+            $image->setAttribute('src', '{CCM:FID_' . $id . '}');
             $image->setAttribute('alt', $picture->getAttribute('alt'));
             if ($picture->hasAttribute('title')) {
                 $image->setAttribute('title', $picture->getAttribute('title'));
