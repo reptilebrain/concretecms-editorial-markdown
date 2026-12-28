@@ -93,6 +93,7 @@ tree_test() {
     grep -Fq "[Complete index](<$origin/llms-index.txt>)" "$out"
     grep -Fq "[Explore](<$section>) — Compare lenses." "$out"
     fetch -f -D "$out.headers" "$section" > "$out"
+    if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     grep -Fq "](<$root>) > [Optics](<$section>)" "$out"
     test "$(grep -c '^- \[Lens ' "$out")" = 50
     if grep -Eq 'lens-51\.md|\[Explore\]' "$out"; then exit 1; fi
@@ -100,6 +101,7 @@ tree_test() {
     [[ $next == "$section&cursor="* ]]
     grep -Fq "<$next>; rel=\"next\"" "$out.headers"
     fetch -f "$next" > "$out"
+    if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     grep -Fq "[Lens 51](<$leaf>)" "$out"
     if grep -Eq '\[Next pages\]|\[Explore\]' "$out"; then exit 1; fi
     fetch -f "$leaf" | grep -Fq 'Lens manual 51.'
@@ -110,6 +112,7 @@ tree_test() {
     # No worker or manual cache clear between permission changes and requests.
     fixture tree-deny-leaf
     fetch -f "$next" > "$out"
+    if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     if grep -Eiq 'lens-51|Lens 51' "$out"; then exit 1; fi
     test "$(fetch -o "$out" -w '%{http_code}' "$leaf")" = 404
     test ! -s "$out"
@@ -132,6 +135,7 @@ tree_test() {
     if grep -Fq "[Explore](<$section>)" "$out"; then exit 1; fi
     cp "$out" "$out.sparse"
     fetch -f "$section" > "$out"
+    if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     if grep -Fq 'lens-' "$out"; then exit 1; fi
     next=$(sed -nE 's/^- \[Next pages\]\(<([^>]+)>\)$/\1/p' "$out")
     [[ $next == "$section&cursor="* ]]

@@ -252,6 +252,23 @@ namespace {
     $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
     $prior = $live;
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
+    $released = $prior;
+    $released[4] = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
+    assertEditorialOutput(PreviousExport::matches($live, hash('sha256', serialize($released)), $digest), 'Lost 0.6.1 export.');
+    $released[2]['html'] = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
+    $staticInputs = $live;
+    $staticInputs[2]['html'] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php');
+    $releasedHash = hash('sha256', serialize($released));
+    assertEditorialOutput(PreviousExport::matches($staticInputs, $releasedHash, $digest), 'Lost unchanged HTML export.');
+    assertEditorialOutput(!PreviousExport::matches($staticInputs, $releasedHash, str_repeat('0', 64)), 'Changed HTML bytes accepted.');
+    $changed = $staticInputs;
+    $changed[1]['blocks'] = [[1, 'html', 'New content']];
+    assertEditorialOutput(!PreviousExport::matches($changed, $releasedHash, $digest), 'Changed HTML inputs accepted.');
+    $staticInputs[2]['html'] = 'unknown';
+    assertEditorialOutput(!PreviousExport::matches($staticInputs, $releasedHash, $digest), 'Unknown HTML adapter accepted.');
+    $staticInputs[0]['block_converters']['html'] = $released[0]['block_converters']['html'] = 'SiteHtml';
+    $released[2]['html'] = 'unknown';
+    assertEditorialOutput(PreviousExport::matches($staticInputs, hash('sha256', serialize($released)), $digest), 'Lost custom HTML adapter.');
     $priorFingerprint = hash('sha256', serialize($prior));
     assertEditorialOutput(PreviousExport::matches($live, $priorFingerprint, $digest), 'Unchanged 0.6.0 export lost.');
     assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, str_repeat('0', 64)), 'Changed 0.6.0 body accepted.');
@@ -554,6 +571,28 @@ namespace {
     assertEditorialOutput($ignored->invoke($source, 'search', ['ignored_blocks' => ['search']] + $settings), 'Explicit ignore lost precedence.');
     assertEditorialOutput($lookup->invoke($source, $custom, 'html', $settings) === 'SiteHtml', 'HTML mapping lost precedence.');
     assertEditorialOutput($lookup->invoke($source, $custom, 'html', []) === null, 'Custom HTML template accepted.');
+    foreach (['+46 8 123', '+46%208%20123', '+46&nbsp;8 123', '+468123'] as $number) {
+        $phone = '<p><a href="tel:' . $number . '">Call</a></p>';
+        foreach ([$html->content($phone), StaticHtmlConverter::fromHtml($phone)?->convert($custom, $html)] as $body) {
+            $data['blocks'] = [[1, 'html', $body ?? '']];
+            assertEditorialOutput(str_contains(EditorialHtml::markdown($data, $autoload), '[Call](tel:+468123)'), 'Lost phone ' . $number);
+        }
+    }
+    assertEditorialOutput(EditorialHtml::telephone('tel:+46 8-123;ext=42') === 'tel:+468-123;ext=42', 'Lost phone extension.');
+    foreach (['tel:+46%0A123', 'tel:+46%2520123', 'tel:+46 12?x', 'tel:+46 12;ext=1 2'] as $invalid) {
+        assertEditorialOutput(!str_contains($html->content('<a href="' . $invalid . '">Call</a>'), 'href='), 'Invalid phone accepted.');
+    }
+    $table = '<!-- internal note --><p class="lead text-center">Sm&aring;land &amp; &Ouml;land</p>'
+        . '<table class="table table-striped"><thead><tr><th>Place</th></tr></thead>'
+        . '<tbody><tr><td><a target="_blank" rel="noopener noreferrer" href="/map">Map</a></td></tr></tbody></table>';
+    $body = StaticHtmlConverter::fromHtml($table)?->convert($custom, $html);
+    assertEditorialOutput($body !== null && !str_contains($body, 'internal note'), 'Rejected table or exposed comment.');
+    $data['blocks'] = [[1, 'html', $body]];
+    $converted = EditorialHtml::markdown($data, $autoload);
+    foreach (['Småland &amp; Öland', '| Place |', '|---|', '[Map](https://example.test/map)'] as $text) {
+        assertEditorialOutput(str_contains($converted, $text), 'Static table lost ' . $text);
+    }
+    assertEditorialOutput(StaticHtmlConverter::fromHtml('<!-- note -->') === null, 'Comment-only block accepted.');
     $fragment = '<h2>Guide</h2><p>Steel &amp; wood<br>Size</p><ul><li><a href="/sizes">Specs</a></li></ul>';
     $adapter = StaticHtmlConverter::fromHtml($fragment);
     $data['blocks'] = [[1, 'html', $adapter->convert($custom, $html)]];
@@ -566,7 +605,10 @@ namespace {
         '<script>hidden</script>', '<form></form>', '<iframe></iframe>', '<style>p{display:none}</style>',
         '<p hidden="hidden">Hidden</p>', '<div class="private">Private</div>', '<span aria-hidden="true">Hidden</span>',
         '<p onclick="go()">Run</p>', '<p style="display:none">Hidden</p>', '<template>Text</template>',
-        '<a href="java&#115;cript:go()">Run</a>', '<!-- note -->', '<p>Unclosed', '<svg/>', '<img src="/test.jpg">',
+        '<a href="java&#115;cript:go()">Run</a>', '<a href="javascript&colon;alert(1)">Run</a>',
+        '<div class="lead private">Secret</div>', '<p class="d-none">Hidden</p>', '<p>&bogus;</p>',
+        '<a xmlns:x="urn:x" x:target="_blank">X</a>', '<a target="_blank" onclick="go()">Run</a>',
+        '<!-- unclosed', '<!--[if IE]>hidden<![endif]-->', '<![CDATA[hidden]]>', '<td onclick="go()">X</td>', '<p>Unclosed', '<svg/>', '<img src="/test.jpg">',
         '<!DOCTYPE html>', '<?example test?>',
     ] as $unsafe) {
         assertEditorialOutput(StaticHtmlConverter::fromHtml('<p>Before</p>' . $unsafe) === null, 'Mixed HTML accepted.');

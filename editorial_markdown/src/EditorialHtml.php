@@ -156,7 +156,8 @@ final class EditorialHtml
         }
         foreach ($xpath->query('//a[@href]|//img[@src]') as $element) {
             $attr = $element->tagName === 'a' ? 'href' : 'src';
-            if ($attr === 'href' && preg_match('~^tel:\+?[0-9][0-9.()\-]*(?:;ext=[0-9]+)?$~iD', $element->getAttribute('href'))) {
+            if ($attr === 'href' && ($phone = self::telephone($element->getAttribute('href'))) !== null) {
+                $element->setAttribute('href', $phone);
                 continue;
             }
             $value = $this->resolve($element->getAttribute($attr), $attr === 'src' ? $figure : null);
@@ -173,6 +174,14 @@ final class EditorialHtml
             $result .= $doc->saveHTML($child);
         }
         return $result;
+    }
+
+    public static function telephone(string $url): ?string
+    {
+        if (!preg_match('~^tel:(\+?[0-9](?:[0-9.() -]|%20|\x{00A0})*)((?:;ext=[0-9]+)?)$~iuD', $url, $parts)) {
+            return null;
+        }
+        return 'tel:' . str_replace([' ', '%20', "\u{00A0}"], '', $parts[1]) . $parts[2];
     }
 
     private function resolve(string $value, ?FileVersion $figure = null): string
