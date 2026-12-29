@@ -2,6 +2,8 @@
 
 You need a hosting file manager and a Concrete superuser account. Start on a test site. This choice can publish **all eligible pages**. Review existing content and exclusions first. For an existing installation use [Upgrading](upgrading.md).
 
+**Before deployment**, review the [converter advisory](compatibility.md#converter-advisory). Use the 0.6.4 bundle on an isolated test site for this walkthrough.
+
 ## Install once
 
 1. Check the [requirements](compatibility.md). Under **Sites & Domains**, confirm that the default site has a canonical URL such as `https://example.org` with no subdirectory.

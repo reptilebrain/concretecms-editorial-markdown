@@ -18,6 +18,12 @@ The pinned 9.5.6 distribution reports **9.5.5** internally. The receipt identifi
 - Stored methods require Pretty URLs, shared writable private storage outside the web root and a scheduler. Incremental delivery also needs an independent guest verifier via PHP CLI or a dedicated PHP-FPM pool. Section browsing needs Sodium, a catalogue key and the default index path. See [delivery modes](delivery-modes.md).
 - Private Composer consumers need `league/html-to-markdown` ^5.2.8. The 0.6.4 bundles use 5.2.8.
 
+## Converter advisory
+
+The 0.6.4 Dashboard and operator ZIPs bundle 5.2.8. The [upstream advisory](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr) covers that version. Some Markdown renderers can interpret code or link text as active content. The upstream fix starts at 5.2.9. Treat rendered output as untrusted and sanitize HTML after rendering. Review custom converters too.
+
+Use the 0.6.4 walkthrough on an isolated test site. For deployment, check the [dependency follow-up](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/32) and verify your actual locked version. A matching checksum verifies the download. Check dependency advisories separately.
+
 ## Refreshing this matrix
 
 For each release compare the controller, Composer constraints, locked converter, workflow and [release evidence](release-readiness.md) at the same candidate revision. Run the [required matrix](development.md#required-compatibility-matrix), verify core references and reported versions, then update the receipt and this table together. List additional experiments separately. A green PR alone cannot extend the integration range.

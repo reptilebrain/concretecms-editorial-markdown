@@ -2,6 +2,8 @@
 
 Read the [version notes](#version-notes) first, especially when enabling new converters on existing public pages.
 
+**Before deployment**, review the [converter advisory](compatibility.md#converter-advisory).
+
 ## Upgrade an existing site
 
 1. Record your publishing choices and guest URLs. Stop scheduled jobs and workers. Back up the package, configuration, database and private exports together.
