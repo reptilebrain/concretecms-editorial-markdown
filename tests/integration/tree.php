@@ -17,7 +17,7 @@ $version = $db->fetchOne('SELECT pkgVersion FROM Packages WHERE pkgHandle = ?', 
 $path = $directory . '/tree-state';
 
 if ($action === 'tree-before') {
-    if ($version !== '0.6.3') {
+    if ($version !== '0.6.4') {
         throw new RuntimeException('Unexpected previous package.');
     }
     app('config')->save('concrete.seo.url_rewriting', true);
@@ -43,14 +43,21 @@ if ($action === 'tree-before') {
         'content' => '<p>Telephone service. <a href="tel:+46 8 123">Call</a></p>',
     ]);
     $phone->getVersionObject()->approve();
+    $code = $home->add(Type::getByHandle('page'), [
+        'cName' => 'Code sample', 'cHandle' => 'code-sample',
+    ], Template::getByHandle('full'));
+    $code->addBlock(BlockType::getByHandle('content'), 'Main', [
+        'content' => '<p>Text ~pair <code>~&lt;sample&gt;</code></p>',
+    ]);
+    $code->getVersionObject()->approve();
     $runtime = DIR_BASE . '/packages/editorial_markdown/runtime/vendor';
     $bundled = is_file($runtime . '/autoload.php');
     $config->save('editorial_markdown::pilot', [
         'enabled' => true, 'delivery' => 'stored', 'incremental' => true, 'text_index' => true,
         'index_path' => '/prior-index.txt', 'use_sitemap' => true, 'areas' => ['Main'],
         'store' => $directory . '/tree-store',
-        'autoload' => $bundled ? $runtime . '/autoload.php' : getenv('MARKDOWN_BUNDLE') . '/dependencies/vendor/autoload.php',
-        'dependency_lock' => $bundled ? $runtime . '/composer/installed.php' : getenv('MARKDOWN_BUNDLE') . '/dependencies/composer.lock',
+        'autoload' => $bundled ? $runtime . '/autoload.php' : $directory . '/tree-dependencies/vendor/autoload.php',
+        'dependency_lock' => $bundled ? $runtime . '/composer/installed.php' : $directory . '/tree-dependencies/composer.lock',
         'catalog_key' => bin2hex(random_bytes(32)),
     ]);
     $config->save('editorial_markdown::delivery.incremental', true);

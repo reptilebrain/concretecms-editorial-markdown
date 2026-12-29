@@ -1,5 +1,9 @@
 # Release readiness
 
+## 0.6.5
+
+Verify the converter update from 5.2.8 to 5.2.10 during an upgrade from 0.6.4. Check a changed code sample and an unchanged document before and after regeneration, including guest revocation. Check all four compatibility profiles, the Dashboard upgrade and the private Composer consumer separately. Keep the 0.6.4 evidence below as historical results.
+
 ## 0.6.4
 
 The [compatibility matrix](https://github.com/reptilebrain/concretecms-editorial-markdown/blob/v0.6.4/tests/compatibility.txt) passed on Concrete CMS 9.5.5 through 9.5.8, including upgrades from 0.6.3 using the new operator dependencies. A separate Dashboard upgrade on 9.5.8 exercised the change from converter 5.2.7 to 5.2.8 with the same server processes.

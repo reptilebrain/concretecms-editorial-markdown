@@ -14,7 +14,9 @@ trap cleanup EXIT
 mkdir "$work/previous"
 bash "$root/scripts/extract-upgrade.sh" 0.3.0 "$work/previous"
 mkdir "$work/previous/recent"
-bash "$root/scripts/extract-upgrade.sh" 0.6.3 "$work/previous/recent"
+bash "$root/scripts/extract-upgrade.sh" 0.6.4 "$work/previous/recent"
+# Install only the pinned previous runtime in the disposable fixture.
+composer install --working-dir="$work/previous/recent/dependencies" --no-dev --no-plugins --no-scripts --prefer-dist --no-interaction
 diff -qr "$root/editorial_markdown" "$bundle/editorial_markdown"
 for version in 9.5.5 9.5.6 9.5.7 9.5.8; do
   echo "Testing $version"

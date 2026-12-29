@@ -12,6 +12,10 @@ Read the [version notes](#version-notes) first, especially when enabling new con
 4. Clear Concrete’s cache, reopen Dashboard and verify the saved mode. In direct mode, test the links immediately. For stored profiles, resume the [scheduled full export](installation.md#run-and-verify) or [incremental worker](installation.md#incremental-queue) and verify regeneration.
 5. Check published and excluded pages while signed out. Confirm that shared caches respect the export policy. For rollback, restore the matching backup together and account for edits made since the backup.
 
+## Security update from 0.6.4 to 0.6.5
+
+Replace the entire runtime along with the package. Verify version 5.2.10 in the bundled converter or run `composer show --locked league/html-to-markdown` and `composer audit --locked` in your private consumer. Ensure PHP workers see the replacement files. Refresh all stored exports, including scheduled snapshots. An unchanged document from a recognized 0.6.4 bundle can remain readable if current guest checks and a fresh conversion agree with the stored export. A document whose code or link text changes can return 404 and leave the index until regenerated. Recheck both the document and its listing after the refresh.
+
 ## Version notes
 
 Upgrade the converter alongside the package. Replace the entire Dashboard bundle or deploy the new private dependencies and lock together. For private Composer installations, check the [converter version and advisory](compatibility.md#converter-advisory) before deploying the lock file. Review previously omitted Atomik blocks in selected areas before enabling the release. Resource Content remains off by default.
