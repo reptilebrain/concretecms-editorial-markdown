@@ -2,7 +2,9 @@
 
 ## 0.6.5
 
-Verify the converter update from 5.2.8 to 5.2.10 during an upgrade from 0.6.4. Check a changed code sample and an unchanged document before and after regeneration, including guest revocation. Check all four compatibility profiles, the Dashboard upgrade and the private Composer consumer separately. Keep the 0.6.4 evidence below as historical results.
+[Released 29 December 2026](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.5). The [compatibility matrix](https://github.com/reptilebrain/concretecms-editorial-markdown/blob/v0.6.5/tests/compatibility.txt) passed on Concrete CMS 9.5.5 through 9.5.8 with PHP 8.4.27. Each profile included an upgrade from 0.6.4 with the operator converter changing from 5.2.8 to 5.2.10. The tests covered changed and unchanged exports and guest access revocation.
+
+A separate Dashboard upgrade on Concrete 9.5.8 verified 1,000 existing exports before regeneration and 1,000 ready exports afterwards. Content digests were unchanged on that fixture. See the [upgrade guide](upgrading.md) for documents that change during conversion.
 
 ## 0.6.4
 

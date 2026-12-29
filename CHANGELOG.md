@@ -2,7 +2,7 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## 0.6.5 - Unreleased
+## 0.6.5 - 2026-12-29
 
 ### Security
 

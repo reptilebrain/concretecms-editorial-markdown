@@ -24,11 +24,11 @@ Compare each article with the Markdown generated from the same Concrete CMS page
 
 Use Concrete CMS 9.5.5 or later on PHP 8.2–8.x with DOM, XML and mbstring. Use the default site at the root of its own domain. Check [tested versions and optional requirements](docs/compatibility.md).
 
-**Before deployment**, review the [converter advisory](docs/compatibility.md#converter-advisory). Use the 0.6.4 bundle on an isolated test site for this walkthrough.
+Start on a test site. Version 0.6.5 includes a security update. Review the [converter advisory](docs/compatibility.md#converter-advisory).
 
 **Already installed?** Follow the [upgrade and rollback guide](docs/upgrading.md) before replacing any files.
 
-1. Download `editorial_markdown-0.6.4-dashboard.zip` and `SHA256SUMS` from [release 0.6.4](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.4). Verify the ZIP and extract it once into `packages/`.
+1. Download `editorial_markdown-0.6.5-dashboard.zip` and `SHA256SUMS` from [release 0.6.5](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.5). Verify the ZIP and extract it once into `packages/`.
 2. As superuser, open **Dashboard → Extend Concrete → Add Functionality** and install **Editorial Markdown**.
 3. In **System & Settings → Automation → Editorial Markdown**, select **Markdown versions of your pages**, **When requested (recommended)** and **Publish the selected formats**. Click **Save settings**.
 4. Open a published page with a Content block in Main in a private window. With Pretty URLs on, try `/example.md` for `/example`.

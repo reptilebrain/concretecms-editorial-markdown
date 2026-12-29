@@ -4,6 +4,8 @@ Use the default site at a dedicated HTTP(S) origin with no subdirectory. Fresh D
 
 Check the [compatibility matrix](compatibility.md) before choosing a bundle.
 
+**Using the published 0.6.5 operator or developer ZIP?** Its bundled README still points to 0.6.4 and its changelog labels 0.6.5 as unreleased. Use the [0.6.5 downloads and checksums](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.5) and the [current installation guide](https://github.com/reptilebrain/concretecms-editorial-markdown/blob/main/docs/installation.md). Keep the 0.6.5 security update.
+
 ## Dashboard installation
 
 [Install and verify the Dashboard ZIP](getting-started.md).
@@ -33,10 +35,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.6.4"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.6.5"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.6.4"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.6.5"}
 }
 ```
 
