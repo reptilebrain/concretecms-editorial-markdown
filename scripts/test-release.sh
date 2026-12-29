@@ -12,6 +12,9 @@ trap 'rm -rf -- "$work"' EXIT
 unzip -q "$out"/editorial_markdown-*-dev.zip -d "$work/dev"
 unzip -q "$out"/editorial_markdown-*[0-9].zip -d "$work/operator"
 unzip -q "$out"/editorial_markdown-*-dashboard.zip -d "$work/dashboard"
+for profile in dev operator; do
+  cmp docs/README.md "$work/$profile/docs/README.md"
+done
 test "$(ls -A "$work/dashboard")" = editorial_markdown
 diff -qr --exclude=runtime --exclude=LICENSE editorial_markdown "$work/dashboard/editorial_markdown"
 for profile in dev operator dashboard; do
