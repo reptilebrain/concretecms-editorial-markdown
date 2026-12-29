@@ -1,0 +1,48 @@
+BEGIN cli station-1.md
+cli fresh 1 doc 215.299
+cli fresh 1 doc 215.154
+cli fresh 1 doc 229.806
+cli fresh 1 doc 249.955
+cli fresh 1 doc 212.348
+cli fresh 1 doc 225.211
+cli fresh 1 doc 246.104
+cli fresh 1 doc 211.322
+cli fresh 1 doc 214.22
+BEGIN cli llms-index.txt?tree=@
+cli fresh 50 tree 226.27
+cli fresh 1 trail 217.864
+cli fresh 1 trail 219.159
+cli fresh 50 tree 236.329
+cli fresh 1 trail 223.484
+cli fresh 1 trail 216.468
+BEGIN cli llms-index.txt
+cli fresh 26 list 325.508
+cli fresh 26 list 288.971
+cli fresh 26 list 219.333
+cli fresh 22 list 410.705
+cli fresh 26 list 245.521
+cli fresh 26 list 304.532
+cli fresh 26 list 227.059
+cli fresh 22 list 221.721
+BEGIN fpm station-1.md
+fpm-fcgi pool-A 1 doc 485.919
+fpm-fcgi pool-B 1 doc 46.223
+fpm-fcgi pool-A 1 doc 25.094
+fpm-fcgi pool-B 1 doc 28.414
+fpm-fcgi pool-A 1 doc 25.195
+fpm-fcgi pool-B 1 doc 31.225
+fpm-fcgi pool-A 1 doc 24.858
+fpm-fcgi pool-B 1 doc 22.77
+fpm-fcgi pool-A 1 doc 31.915
+BEGIN fpm llms-index.txt?tree=@
+fpm-fcgi pool-A 50 tree 403.195
+fpm-fcgi pool-B 1 trail 52.603
+fpm-fcgi pool-A 1 trail 34.861
+fpm-fcgi pool-B 50 tree 34.154
+fpm-fcgi pool-A 1 trail 35.858
+fpm-fcgi pool-B 1 trail 24.362
+BEGIN fpm llms-index.txt
+fpm-fcgi pool-A 50 list 361.647
+fpm-fcgi pool-B 50 list 34.84
+fpm-fcgi pool-A 50 list 30.658
+fpm-fcgi pool-B 50 list 38.827

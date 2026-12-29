@@ -1,5 +1,7 @@
 # Delivery and index performance
 
+See [Guest verification on 0.6.5](verification-cost.md) for a comparison of CLI and dedicated PHP-FPM, including the cost of loading Concrete.
+
 ## HTML and Markdown on 0.6.4
 
 On 29 December 2026 two short pages produced smaller Markdown bodies than the corresponding HTML. The incremental reader with the CLI verifier took longer than HTML on both. The section root was the most expensive request on this tiny site. This fixture has no large branch for section browsing to skip.

@@ -1,0 +1,17 @@
+set -eu
+cd /tmp/b/site/public
+src=packages/editorial_markdown/src/GuestVerifier.php
+cmp "$src" /dashboard-bundle/editorial_markdown/src/GuestVerifier.php
+trap 'cp /dashboard-bundle/editorial_markdown/src/GuestVerifier.php "$src"' EXIT
+sed -i '/public static function evaluate(/{n;a\        file_put_contents("/tmp/b/stages", implode(" ", [PHP_SAPI, getmypid(), count($ids), isset($params["document"]) ? "doc" : (isset($params["trail"]) ? "trail" : (isset($params["tree"]) ? "tree" : "list")), round(1000*(microtime(true)-$_SERVER["REQUEST_TIME_FLOAT"]),3)])."\\n",FILE_APPEND|LOCK_EX);
+}' "$src"
+php -l "$src"
+for mode in cli fpm; do
+    for path in station-1.md 'llms-index.txt?tree=@' llms-index.txt; do
+        echo "BEGIN $mode $path" >>/tmp/b/stages
+        w=1
+        if [[ $path == station-1.md ]]; then w=8; fi
+        bash /suite/go "$mode" 100 diagreuse "$w" 0 "$path"
+    done
+done
+cat /tmp/b/stages
