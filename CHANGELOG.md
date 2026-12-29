@@ -2,6 +2,13 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## 0.6.5 - Unreleased
+
+### Security
+
+- Require league/html-to-markdown 5.2.10 or later in the 5.x series for fixes to code and link text conversion. Replace the complete bundle or update the private Composer installation. Sanitize HTML when displaying Markdown.
+- Recheck stored exports against the new converter. Unchanged 0.6.4 documents can remain available while exports refresh. Changed output stays unavailable until regenerated. See [Upgrading](docs/upgrading.md).
+
 ## 0.6.4 - 2026-12-29
 
 ### Added
