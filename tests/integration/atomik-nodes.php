@@ -27,8 +27,10 @@ function nodeGet(string $path, ?int $expected): string
         checkNode(in_array($status, [200, 404], true), "Unexpected home status $status");
         $expected = $status;
     }
-    checkNode(is_string($body) && (int) explode(' ', $http_response_header[0] ?? ' 0')[1] === $expected,
-        "Expected HTTP $expected on $path");
+    checkNode(
+        is_string($body) && (int) explode(' ', $http_response_header[0] ?? ' 0')[1] === $expected,
+        "Expected HTTP $expected on $path",
+    );
     checkNode((bool) preg_grep('/^Cache-Control:.*no-store/i', $http_response_header), "Cacheable $path");
     checkNode($expected !== 404 || $body === '', "Nonempty 404 on $path");
     return $body;

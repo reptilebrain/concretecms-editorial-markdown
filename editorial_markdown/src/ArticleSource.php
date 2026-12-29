@@ -214,7 +214,7 @@ final class ArticleSource
         }
         try {
             return $this->inspect(['article_path' => $path] + $settings, true, null, null, true);
-        } catch (EditorialFileUnavailable | ExportCollision) {
+        } catch (EditorialFileUnavailable|ExportCollision) {
             return null;
         }
     }

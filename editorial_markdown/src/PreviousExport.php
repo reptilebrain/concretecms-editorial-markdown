@@ -39,6 +39,20 @@ final class PreviousExport
         if (hash('sha256', serialize($inputs)) === $fingerprint) {
             return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
         }
+        // Only the released operator lock and Dashboard metadata can cross this dependency update.
+        // Re-render with the current converter before accepting any old bytes.
+        $priorLock = match ($inputs[6]) {
+            '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf' => 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac',
+            '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd' => 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2',
+            default => null,
+        };
+        if ($priorLock !== null) {
+            $previous = $inputs;
+            $previous[6] = $priorLock;
+            if (hash('sha256', serialize($previous)) === $fingerprint) {
+                return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
+            }
+        }
         // 0.6.2 used the current static adapter and the previous renderer.
         $inputs[4] = self::HTML_062;
         if (hash('sha256', serialize($inputs)) === $fingerprint) {

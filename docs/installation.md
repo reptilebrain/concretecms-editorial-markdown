@@ -32,10 +32,10 @@ The library is available from a checkout or extracted developer ZIP as a [Compos
     "url": "../release",
     "options": {
       "symlink": false,
-      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.6.3"}
+      "versions": {"reptilebrain/concretecms-markdown-for-agents": "0.6.4"}
     }
   }],
-  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.6.3"}
+  "require": {"reptilebrain/concretecms-markdown-for-agents": "0.6.4"}
 }
 ```
 
@@ -64,7 +64,9 @@ Verify GET and HEAD with an anonymous client. Check the index, Markdown content 
 
 ## Upgrade, pause and remove
 
-When moving from 0.5.2, 0.6.0, 0.6.1 or 0.6.2 to 0.6.3, resume the scheduled export or incremental worker after the package update. An unchanged export can remain available while the worker catches up. The reader checks guest access, reconstructs the previous fingerprint with current content and settings, and requires a fresh conversion to match the stored bytes. Changed or unverifiable exports stay unavailable until refreshed. For incremental delivery, allow a full scan and drain the queue. For scheduled delivery, run a full export. Check a public document and its index as a guest before and after the refresh.
+Upgrade the converter alongside the package. Replace the entire Dashboard bundle or deploy the new private dependencies and lock together. Composer consumers need league/html-to-markdown 5.2.8 or newer within 5.x. Review previously omitted Atomik blocks in selected areas before enabling the release. Resource Content remains off by default.
+
+When moving from 0.5.2 or 0.6.0–0.6.3 to 0.6.4, resume the scheduled export or incremental worker after the package update. An unchanged export can remain available while the worker catches up. The reader checks guest access, reconstructs the previous fingerprint with current content and settings, and requires a fresh conversion to match the stored bytes. The 0.6.3 bridge recognizes the released Dashboard and operator dependency hashes. A custom lock change can require regeneration of every document. Changed or unverifiable exports stay unavailable until refreshed. For incremental delivery, allow a full scan and drain the queue. For scheduled delivery, run a full export. Check a public document and its index as a guest before and after the refresh.
 
 When upgrading from 0.5.0 in incremental mode, keep the incremental worker running. Verify both lists and an updated page as a guest before retiring any separate full export job used only for the text index. Scheduled full exports still need their own job.
 

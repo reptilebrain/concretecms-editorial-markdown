@@ -231,7 +231,10 @@ final class AtomikConverter implements BlockConverter
                 continue;
             }
             $fields = app(SummaryObjectExtractor::class)->getData(new SummaryObject(
-                $page->getSummaryCategoryHandle(), $page->getSummaryIdentifier(), $template, $entry->getData(),
+                $page->getSummaryCategoryHandle(),
+                $page->getSummaryIdentifier(),
+                $template,
+                $entry->getData(),
             ));
             foreach ($template->getRequiredFields() as $required) {
                 if (!isset($fields[$required->getFieldIdentifier()])) {

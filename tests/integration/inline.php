@@ -27,7 +27,7 @@ if (PHP_SAPI !== 'cli' || !$dir || DIR_BASE !== $dir . '/site/public'
 $action = $args[0] ?? '';
 $db = app('database')->connection();
 $version = $db->fetchOne("SELECT pkgVersion FROM Packages WHERE pkgHandle='editorial_markdown'");
-if ($version !== (in_array($action, ['prepare', 'old'], true) ? '0.6.2' : getenv('MARKDOWN_VERSION'))) {
+if ($version !== (in_array($action, ['prepare', 'old'], true) ? '0.6.3' : getenv('MARKDOWN_VERSION'))) {
     throw new RuntimeException('Wrong version.');
 }
 if ($action === 'old') {
@@ -38,13 +38,11 @@ if ($action === 'old') {
         $ref = file_get_contents("$dir/$slug.ref");
         $html = new EditorialHtml($origin . '/demo', $origin);
         $html->content('<concrete-picture fID="' . $ref . '" alt="Diagram" />');
-        try {
-            $html->content('<a href="{CCM:BASE_URL}/download_file/view_inline/' . $ref . '">Open</a>');
-            throw new RuntimeException('Expected old error');
-        } catch (RuntimeException $e) {
-            if ($e->getMessage() !== 'Local file URL could not be matched to an approved File Manager file.') {
-                throw $e;
-            }
+        $link = new EditorialHtml($origin . '/demo', $origin);
+        $actual = $link->content('<a href="{CCM:BASE_URL}/download_file/view_inline/' . $ref . '">Open</a>');
+        $id = (int) file_get_contents("$dir/$slug.id");
+        if ($actual !== '<a href="' . file_get_contents("$dir/$slug.url") . '">Open</a>' || !isset($link->files()[$id])) {
+            throw new RuntimeException('Unexpected previous inline link or dependency.');
         }
     }
 } elseif ($action === 'ready') {

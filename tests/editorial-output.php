@@ -361,6 +361,13 @@ namespace {
     $core = $argc === 2 ? realpath(dirname($argv[1], 2) . '/public/concrete') : __DIR__ . '/fixtures/concrete';
     assertEditorialOutput($core !== false, 'The supplied autoloader must belong to a Concrete Composer project.');
     define('DIR_BASE_CORE', $core);
+    if ($argc === 2 && \Composer\InstalledVersions::getPrettyVersion('concrete5/core') === '9.5.8') {
+        $pins = (new ReflectionClass(AtomikConverter::class))->getConstant('FILES');
+        assertEditorialOutput(count($pins) === 14, 'Review the Atomik template set.');
+        foreach ($pins as $path => $hash) {
+            assertEditorialOutput(hash_file('sha256', $core . '/themes/atomik/' . $path) === $hash, "Unexpected Atomik template $path");
+        }
+    }
     $source = new ArticleSource();
     $areas = new \ReflectionMethod($source, 'areas');
     $resource = new Page(type: 'resource');
@@ -400,8 +407,10 @@ namespace {
             foreach (['0', false, 'false', '1', 1, true] as $flag) {
                 $expected = $changes && in_array($flag, ['1', 1, true], true)
                     ? $settings + ['resource_content' => true] : $settings;
-                assertEditorialOutput($effective($page, ['resource_content' => $flag] + $settings) === $expected,
-                    'Resource switch must affect only documents whose selected areas change.');
+                assertEditorialOutput(
+                    $effective($page, ['resource_content' => $flag] + $settings) === $expected,
+                    'Resource switch must affect only documents whose selected areas change.',
+                );
             }
         }
     }
@@ -472,6 +481,23 @@ namespace {
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
     $priorFingerprint = hash('sha256', serialize($prior));
     $currentBody = EditorialHtml::markdown($live[1], $autoload);
+    foreach ([
+        ['62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf', 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac'],
+        ['6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd', 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2'],
+    ] as [$currentLock, $previousLock]) {
+        $oldInputs = $v063;
+        $oldInputs[0] = $live[0];
+        $oldInputs[1] = $live[1];
+        $oldInputs[6] = $previousLock;
+        $oldHash = hash('sha256', serialize($oldInputs));
+        $newInputs = $live;
+        $newInputs[3] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php');
+        $newInputs[6] = $currentLock;
+        assertEditorialOutput(PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody)), 'Unchanged conversion lost.');
+        assertEditorialOutput(!PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody . 'old')), 'Previous conversion leaked.');
+        $newInputs[6] = 'unknown';
+        assertEditorialOutput(!PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody)), 'Unknown dependency accepted.');
+    }
     $oldBody = str_replace('`example`', '`<span>example</span>`', $currentBody);
     assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, hash('sha256', $oldBody)), 'Stale inline code accepted.');
 
@@ -915,8 +941,10 @@ namespace {
         }
         assertEditorialOutput($atomikView($template, $type, $fields) === $media, 'Media recovery changed output.');
     }
-    assertEditorialOutput(AtomikConverter::resolve(new Block(__FILE__), 'feature_link', __FILE__) === null,
-        'Site overrides must not inherit Atomik field visibility.');
+    assertEditorialOutput(
+        AtomikConverter::resolve(new Block(__FILE__), 'feature_link', __FILE__) === null,
+        'Site overrides must not inherit Atomik field visibility.',
+    );
     assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
     $controller->record->latitude = 0;
     $controller->record->longitude = -12.5;

@@ -31,7 +31,8 @@ if ($phase !== 'initial') {
     app()->instance(User::class, User::getByUserID(USER_SUPER_ID));
     $name = $files[explode('-', $phase)[1]];
     $ids = app('database')->connection()->fetchFirstColumn(
-        'SELECT fID FROM FileVersions WHERE fvFilename = ? AND fvIsApproved = 1', [$name]
+        'SELECT fID FROM FileVersions WHERE fvFilename = ? AND fvIsApproved = 1',
+        [$name],
     );
     if (count($ids) !== 1 || !($file = File::getByID((int) $ids[0])) || $file->getApprovedVersion()->getFileName() !== $name) {
         throw new RuntimeException("Unexpected file for $phase");
