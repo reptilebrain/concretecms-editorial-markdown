@@ -5,7 +5,7 @@
 | Location | Purpose |
 | --- | --- |
 | `editorial_markdown/` | Installable package, Dashboard and delivery code |
-| `dependencies/` | Locked converter dependencies for the release builder |
+| `runtime/` | Locked Composer files for the release builder. The operator and developer ZIPs ship them under `dependencies/`. |
 | `examples/` | Operator configuration, verifier and index warmer |
 | `scripts/` | Release packaging and compatibility runners |
 | `tests/integration/` | Disposable Concrete installations and lifecycle tests |
@@ -38,7 +38,7 @@ done
 
 ### Output regression tests
 
-Install the locked dependencies with `composer install --working-dir=dependencies --no-plugins --no-scripts`, then run `php tests/editorial-output.php`. The regression tests use fixtures for Concrete and load the URI library from the development dependencies. To use an installed Concrete project's autoloader and native byline template, pass `/path/to/Concrete/vendor/autoload.php` as the optional first argument.
+Install the locked dependencies with `composer install --working-dir=runtime --no-plugins --no-scripts`, then run `php tests/editorial-output.php`. The regression tests use fixtures for Concrete and load the URI library from the development dependencies. To use an installed Concrete project's autoloader and native byline template, pass `/path/to/Concrete/vendor/autoload.php` as the optional first argument.
 
 Run `bash tests/integration/run.sh` after installing the locked converter to test upgrades from v0.2.0, concurrent guest access revocation, uninstallation and clean reinstallation. The release suite also tests an upgrade from 0.2.1 in the Composer consumer. The upgrade tests use checksummed package snapshots from tests/fixtures/upgrades. They require no previous commits or tags. This requires Git, tar, Docker, the CLI PHP extensions needed by Concrete, Python 3, curl, and unzip. The script starts a disposable MariaDB container and a Concrete instance on loopback. A test-only converter pauses the index after it begins reading the revocable page, so the test can revoke access at a known point and verify both index responses over HTTP.
 

@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: composer
     directories:
       - "/"
-      - "/dependencies"
+      - "/runtime"
     schedule:
       interval: monthly
     groups:

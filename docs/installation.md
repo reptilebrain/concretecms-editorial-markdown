@@ -47,7 +47,7 @@ Run `composer install --no-dev --no-plugins --no-scripts` and `composer audit --
 ## Install
 
 1. Copy the `editorial_markdown` directory to the site's Concrete `packages` directory. The package requires Concrete CMS 9.5.5 or newer and PHP 8.2–8.x.
-2. Keep `dependencies` and the export store outside the web root. For a source checkout or developer bundle, install the locked dependency with `composer install --working-dir=dependencies --no-dev --no-plugins --no-scripts`. League HTML to Markdown is MIT licensed.
+2. Keep the dependency directory and export store outside the web root. The operator ZIP includes installed dependencies. For the developer ZIP, run `composer install --working-dir=dependencies --no-dev --no-plugins --no-scripts`. For a Git checkout, use `--working-dir=runtime` instead and point `$dependencies` in the configuration example to that directory. League HTML to Markdown is MIT licensed.
 3. Give the PHP and scheduler processes access to the dependency files and a shared writable private directory for exports. Install the package with `php concrete/bin/concrete c5:package:install editorial_markdown` from the web root.
 4. Use the [Dashboard setup](dashboard.md) for a standard installation. For a custom layout, copy [examples/configure.php](../examples/configure.php) to a private location and edit the canonical origin, dependency and store paths, index path, and area profiles. Run it via `php concrete/bin/concrete c5:exec /private/configure.php`. The example enables site-wide selection. Set `use_sitemap` to false and supply `page_id`, `page_type`, and `article_path` for one selected page.
 

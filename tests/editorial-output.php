@@ -232,7 +232,7 @@ namespace {
     }
 
     define('C5_EXECUTE', true);
-    $autoload = dirname(__DIR__) . '/dependencies/vendor/autoload.php';
+    $autoload = dirname(__DIR__) . '/runtime/vendor/autoload.php';
     require_once $argv[1] ?? $autoload;
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
@@ -502,7 +502,7 @@ namespace {
     }
     // A converter-only update can retain a document only if fresh bytes still agree.
     foreach ([
-        [hash_file('sha256', dirname(__DIR__) . '/dependencies/composer.lock'), '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf'],
+        [hash_file('sha256', dirname(__DIR__) . '/runtime/composer.lock'), '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf'],
         ['9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb', '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd'],
     ] as [$currentLock, $previousLock]) {
         $oldInputs = $live;
