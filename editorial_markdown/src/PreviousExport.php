@@ -6,15 +6,17 @@ namespace Concrete\Package\EditorialMarkdown\Src;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1 and 0.6.2 exports while the normal worker catches up.
+// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2 and 0.6.3 exports while the normal worker catches up.
 final class PreviousExport
 {
-    private const CURRENT_HTML = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
+    private const CURRENT_HTML = '38b2b24c724a955a205c4c79be2859232649eb03055f1d147cb89f24e75584df';
+    private const HTML_063 = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
     private const HTML_062 = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
     private const CURRENT_STATIC = 'd27f7e58ae7aa49fe29e74d2858f7af11e2578163ffad7b95876dcd15fb0a869';
     private const PRIOR_STATIC = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
     private const HTML_061 = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
     private const PRIOR_HTML = 'aa7a191d523b8b4c9492a8cc3ef1ae1cfed60fdb8333eea10015716ec0c288b6';
+    private const SOURCE_063 = '0dc4d8205bffb41fa3c2df33a3603ef66c41db1b5e61dac8bcda746959e4b8a9';
     private const SOURCE = '1237441c7d21ecb5873eaee5127a91a71001ce43ec447d8e2e50352fcdc54dc8';
     private const STORE = '789c5b211ba88008bc9abcc4de9b48640668397a16a43dbf7ad6d06d832a3f17';
     private const CORE = '7fde97a01a6b70901663ccb406a61493bb29cd3629e5d2f41b5be44dad2885f7';
@@ -30,6 +32,26 @@ final class PreviousExport
         $stockHtml = isset($adapters['html']) && !array_key_exists('html', $settings['block_converters'] ?? []);
         if ($stockHtml && $adapters['html'] !== self::CURRENT_STATIC) {
             return false;
+        }
+        // Compare with the released renderer only when the current payload still matches.
+        $inputs[4] = self::HTML_063;
+        $inputs[3] = self::SOURCE_063;
+        if (hash('sha256', serialize($inputs)) === $fingerprint) {
+            return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
+        }
+        // Only the released operator lock and Dashboard metadata can cross this dependency update.
+        // Re-render with the current converter before accepting any old bytes.
+        $priorLock = match ($inputs[6]) {
+            '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf' => 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac',
+            '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd' => 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2',
+            default => null,
+        };
+        if ($priorLock !== null) {
+            $previous = $inputs;
+            $previous[6] = $priorLock;
+            if (hash('sha256', serialize($previous)) === $fingerprint) {
+                return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
+            }
         }
         // 0.6.2 used the current static adapter and the previous renderer.
         $inputs[4] = self::HTML_062;

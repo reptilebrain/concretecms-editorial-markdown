@@ -93,6 +93,13 @@ namespace Concrete\Core\Database\Connection {
     {
         public function fetchAllAssociative(string $query, array $parameters): array
         {
+            if ($parameters === [17] && str_contains($query, 'btGalleryEntries')) {
+                return [['fID' => 12, 'caption' => 'Gallery <label>', 'hover' => 'Hover label']];
+            }
+            if ($parameters === [17] && str_contains($query, 'btImageSliderEntries')) {
+                return [['fID' => 12, 'title' => 'Slide', 'description' => '<p>Slide body</p>',
+                    'internalLinkCID' => 0, 'linkURL' => 'javascript:alert(1)']];
+            }
             if ($parameters !== [17] || !str_contains($query, 'btFaqEntries')) {
                 throw new \LogicException('Unexpected FAQ query.');
             }
@@ -170,10 +177,10 @@ namespace Concrete\Core\Page {
 
     final class Page
     {
-        public function __construct(private string $attribute = '', private int $owner = 7) {}
+        public function __construct(private string $attribute = '', private int $owner = 7, private string $type = 'article') {}
         public function getCollectionTypeHandle(): string
         {
-            return 'article';
+            return $this->type;
         }
         public function getAttribute(string $handle): string
         {
@@ -209,6 +216,7 @@ namespace {
     use Concrete\Core\Permission\Checker;
     use Concrete\Core\User\UserInfoRepository;
     use Concrete\Package\EditorialMarkdown\Src\ArticleSource;
+    use Concrete\Package\EditorialMarkdown\Src\AtomikConverter;
     use Concrete\Package\EditorialMarkdown\Src\CoreBlockConverter;
     use Concrete\Package\EditorialMarkdown\Src\EditorialFileUnavailable;
     use Concrete\Package\EditorialMarkdown\Src\EditorialHtml;
@@ -229,6 +237,7 @@ namespace {
     require dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php';
     require dirname(__DIR__) . '/editorial_markdown/src/BlockConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/CoreBlockConverter.php';
+    require dirname(__DIR__) . '/editorial_markdown/src/AtomikConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/PageListConverter.php';
     require dirname(__DIR__) . '/editorial_markdown/src/DirectCatalog.php';
     require dirname(__DIR__) . '/editorial_markdown/src/TreeIndex.php';
@@ -250,8 +259,18 @@ namespace {
     $digest = hash('sha256', json_encode(['Optics', '/optics'], JSON_THROW_ON_ERROR));
     $live = $legacy;
     $live[2]['faq'] = $live[2]['page_list'] = $live[3] = $live[5] = 'updated';
+    $live[3] = '0dc4d8205bffb41fa3c2df33a3603ef66c41db1b5e61dac8bcda746959e4b8a9';
     $prior = $live;
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
+    $v063 = $live;
+    $v063[4] = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
+    $live[3] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php');
+    $hash063 = hash('sha256', serialize($v063));
+    assertEditorialOutput(PreviousExport::matches($live, $hash063, $digest), 'Lost unchanged 0.6.3 export.');
+    assertEditorialOutput(!PreviousExport::matches($live, $hash063, str_repeat('0', 64)), 'Changed 0.6.3 bytes accepted.');
+    $changedNode = $live;
+    $changedNode[1]['version']++;
+    assertEditorialOutput(!PreviousExport::matches($changedNode, $hash063, $digest), 'Changed 0.6.3 version accepted.');
     $released = $prior;
     $released[4] = '8c16287b28d6f4f54e3898226ad089ab538ccf868c4799c67215d9bca3399a4d';
     assertEditorialOutput(PreviousExport::matches($live, hash('sha256', serialize($released)), $digest), 'Lost 0.6.1 export.');
@@ -259,6 +278,7 @@ namespace {
     $staticInputs = $live;
     $staticInputs[2]['html'] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/StaticHtmlConverter.php');
     $previous = $staticInputs;
+    $previous[3] = $v063[3];
     $previous[4] = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
     $previousHash = hash('sha256', serialize($previous));
     assertEditorialOutput(PreviousExport::matches($staticInputs, $previousHash, $digest), 'Lost unchanged 0.6.2 export.');
@@ -341,7 +361,59 @@ namespace {
     $core = $argc === 2 ? realpath(dirname($argv[1], 2) . '/public/concrete') : __DIR__ . '/fixtures/concrete';
     assertEditorialOutput($core !== false, 'The supplied autoloader must belong to a Concrete Composer project.');
     define('DIR_BASE_CORE', $core);
+    if ($argc === 2 && \Composer\InstalledVersions::getPrettyVersion('concrete5/core') === '9.5.8') {
+        $pins = (new ReflectionClass(AtomikConverter::class))->getConstant('FILES');
+        assertEditorialOutput(count($pins) === 14, 'Review the Atomik template set.');
+        foreach ($pins as $path => $hash) {
+            assertEditorialOutput(hash_file('sha256', $core . '/themes/atomik/' . $path) === $hash, "Unexpected Atomik template $path");
+        }
+    }
     $source = new ArticleSource();
+    $areas = new \ReflectionMethod($source, 'areas');
+    $resource = new Page(type: 'resource');
+    $profile = ['use_sitemap' => true, 'areas' => ['Main']];
+    $path = '/resources/one';
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main'], 'Resource Content must be opt-in.');
+    foreach ([false, null, 0, '0', 'false', 'true', '01', 'yes', 2, ['1']] as $value) {
+        $profile['resource_content'] = $value;
+        assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main'], 'Unexpected Resource Content opt-in.');
+    }
+    foreach ([true, 1, '1'] as $value) {
+        $profile['resource_content'] = $value;
+        assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Main', 'Resource Content'], 'Unexpected resource areas.');
+    }
+    assertEditorialOutput($areas->invoke($source, new Page(), $path, $profile) === ['Main'], 'Expanded a different page type.');
+    $profile['area_profiles']['type:resource'] = ['Custom'];
+    assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Custom type profile was editable.');
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Custom'], 'Custom type profile lost.');
+    $profile['area_profiles'][$path] = ['Local'];
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Local'], 'Path must override the page type.');
+    unset($profile['area_profiles']['type:resource']);
+    assertEditorialOutput($areas->invoke($source, $resource, $path, $profile) === ['Local'], 'Path must override the Dashboard choice.');
+    unset($profile['resource_content']);
+    assertEditorialOutput($areas->invoke($source, $resource, '/resources/two', $profile) === ['Main'], 'Resource Content remained enabled.');
+    $profile['areas'][] = 'Resource Content';
+    assertEditorialOutput(!ArticleSource::canChooseResourceContent($profile), 'Duplicate area choice.');
+    $fingerprintSettings = new \ReflectionMethod($source, 'fingerprintSettings');
+    $effective = static function (Page $page, array $settings) use ($fingerprintSettings, $source, $areas, $path): array {
+        $selected = $areas->invoke($source, $page, $path, $settings);
+        return $fingerprintSettings->invoke($source, $page, $path, $settings, $selected);
+    };
+    $base = ['use_sitemap' => true, 'areas' => ['Main'], 'unsupported_blocks' => 'strict'];
+    foreach ([$base, $base + ['area_profiles' => [$path => ['Resource Content']]],
+        $base + ['area_profiles' => ['type:resource' => ['Main']]], $profile] as $settings) {
+        foreach ([new Page(), $resource] as $page) {
+            $changes = $page === $resource && $settings === $base;
+            foreach (['0', false, 'false', '1', 1, true] as $flag) {
+                $expected = $changes && in_array($flag, ['1', 1, true], true)
+                    ? $settings + ['resource_content' => true] : $settings;
+                assertEditorialOutput(
+                    $effective($page, ['resource_content' => $flag] + $settings) === $expected,
+                    'Resource switch must affect only documents whose selected areas change.',
+                );
+            }
+        }
+    }
     $byline = new \ReflectionMethod($source, 'publicByline');
     $author = $byline->invoke($source, new Page(), new Block($core . '/blocks/page_title/templates/byline.php'));
     assertEditorialOutput($author === 'Published Article Author', 'The public Concrete byline was not used.');
@@ -409,6 +481,23 @@ namespace {
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
     $priorFingerprint = hash('sha256', serialize($prior));
     $currentBody = EditorialHtml::markdown($live[1], $autoload);
+    foreach ([
+        ['62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf', 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac'],
+        ['6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd', 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2'],
+    ] as [$currentLock, $previousLock]) {
+        $oldInputs = $v063;
+        $oldInputs[0] = $live[0];
+        $oldInputs[1] = $live[1];
+        $oldInputs[6] = $previousLock;
+        $oldHash = hash('sha256', serialize($oldInputs));
+        $newInputs = $live;
+        $newInputs[3] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php');
+        $newInputs[6] = $currentLock;
+        assertEditorialOutput(PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody)), 'Unchanged conversion lost.');
+        assertEditorialOutput(!PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody . 'old')), 'Previous conversion leaked.');
+        $newInputs[6] = 'unknown';
+        assertEditorialOutput(!PreviousExport::matches($newInputs, $oldHash, hash('sha256', $currentBody)), 'Unknown dependency accepted.');
+    }
     $oldBody = str_replace('`example`', '`<span>example</span>`', $currentBody);
     assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, hash('sha256', $oldBody)), 'Stale inline code accepted.');
 
@@ -418,6 +507,22 @@ namespace {
     $output = EditorialHtml::markdown($partial, $autoload);
     assertEditorialOutput(str_contains($output, "Before\n\n$notice\n\nAfter"), 'Omission position changed.');
     assertEditorialOutput(!str_contains($output, 'private_handle'), 'Internal block handle exposed.');
+    $partial['blocks'] = [[1, 'x', null], [2, 'y', null], [3, 'content', '<p>Visible</p>'], [4, 'x', null]];
+    $compact = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(substr_count($compact, $notice) === 2 && count($partial['blocks']) === 4
+        && str_contains($compact, "$notice\n\nVisible\n\n$notice"), 'Incorrect adjacent omission grouping.');
+    $partial['blocks'] = [[1, 'testimonial', '<blockquote><p>  </p></blockquote><p>Guest</p>'],
+        [2, 'testimonial', '<blockquote><p>Public quote</p></blockquote>']];
+    $quotes = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(substr_count($quotes, '> ') === 1 && str_contains($quotes, 'Guest')
+        && str_contains($quotes, '> Public quote'), 'Empty quote or missing credit.');
+    $partial['blocks'] = [[1, 'testimonial', '<blockquote><p></p></blockquote>']];
+    try {
+        EditorialHtml::markdown($partial, $autoload);
+        throw new LogicException('Empty quote produced a document.');
+    } catch (RuntimeException $error) {
+        assertEditorialOutput(str_contains($error->getMessage(), 'No readable content'), 'Unexpected empty document error.');
+    }
     $partial['blocks'] = [[1, 'content', '<p> </p>'], [2, 'private_handle', null]];
     try {
         EditorialHtml::markdown($partial, $autoload);
@@ -781,6 +886,65 @@ namespace {
     $feature = $convert('feature');
     assertEditorialOutput(str_contains($feature, 'Service') && !str_contains($feature, 'script'), 'Unsafe feature markup.');
     assertEditorialOutput(!str_contains($convert('testimonial'), 'Hidden'), 'Hidden company exposed.');
+    $atomikView = static function (string $template, string $type, array $fields) use ($controller, $html): string {
+        $copy = clone $controller;
+        $copy->record = (object) ($fields + (array) $controller->record);
+        $class = new ReflectionClass(AtomikConverter::class);
+        $adapter = $class->newInstanceWithoutConstructor();
+        $class->getConstructor()->invoke($adapter, $template, $copy);
+        return $adapter->convert(new Block('', $type, $copy), $html);
+    };
+    foreach (['stacked.php', 'stacked_primary.php'] as $name) {
+        $stacked = $atomikView($name, 'feature', ['internalLinkCID' => 0, 'fID' => 99999]);
+        assertEditorialOutput(str_contains($stacked, 'Workshop') && !str_contains($stacked, 'script')
+            && !str_contains($stacked, '<img'), 'Incorrect stacked feature.');
+    }
+    $button = $atomikView('view.php', 'feature_link', [
+        'buttonExternalLink' => 'https://example.org/details', 'buttonInternalLinkCID' => 0,
+        'buttonText' => 'Learn more', 'body' => '<p>Topic</p>', 'fID' => 99999,
+    ]);
+    assertEditorialOutput(str_contains($button, 'Topic') && str_contains($button, 'Learn more')
+        && str_contains($button, 'https://example.org/details') && !str_contains($button, 'Workshop'), 'Wrong feature link.');
+    foreach (['testimonial_circle.php', 'hero_testimonial.php'] as $name) {
+        $credit = $atomikView($name, 'testimonial', ['paragraph' => ' ', 'awardImageID' => $name === 'testimonial_circle.php' ? 99999 : 0]);
+        assertEditorialOutput(str_contains($credit, 'Sam') && !str_contains($credit, 'Hidden')
+            && !str_contains($credit, 'blockquote'), 'Empty or hidden testimonial fields.');
+    }
+    $mediaViews = [
+        ['view.php', 'gallery', []], ['logos.php', 'gallery', []],
+        ['hero_slider.php', 'image_slider', []], ['view.php', 'image_slider', []],
+        ['offset_title.php', 'hero_image', ['image' => 12, 'body' => '<p>Hero body</p>',
+            'buttonExternalLink' => '', 'buttonInternalLinkCID' => 0, 'buttonFileLinkID' => 0, 'buttonText' => '']],
+    ];
+    foreach ($mediaViews as [$template, $type, $fields]) {
+        $media = $atomikView($template, $type, $fields);
+        assertEditorialOutput(str_contains($media, $pictureUrl) && !str_contains($media, 'Approved image')
+            && !str_contains($media, 'Image Creator') && !str_contains($media, 'javascript:'), "Unsafe media $template");
+        if ($type === 'gallery') {
+            assertEditorialOutput(str_contains($media, 'Gallery &lt;label&gt;') === ($template !== 'logos.php')
+                && str_contains($media, 'Hover label') === ($template !== 'logos.php'), 'Gallery label scope.');
+        } else {
+            assertEditorialOutput(str_contains($media, $type === 'hero_image' ? 'Hero body' : 'Slide body'), 'Missing media text.');
+        }
+        foreach (['deny', 'unapproved'] as $failure) {
+            Checker::$allowed = $failure !== 'deny';
+            \Concrete\Core\Entity\File\Version::$approved = $failure !== 'unapproved';
+            try {
+                $atomikView($template, $type, $fields);
+                throw new LogicException("Unavailable file accepted by $template");
+            } catch (EditorialFileUnavailable) {
+                // Withhold the complete document.
+            } finally {
+                Checker::$allowed = true;
+                \Concrete\Core\Entity\File\Version::$approved = true;
+            }
+        }
+        assertEditorialOutput($atomikView($template, $type, $fields) === $media, 'Media recovery changed output.');
+    }
+    assertEditorialOutput(
+        AtomikConverter::resolve(new Block(__FILE__), 'feature_link', __FILE__) === null,
+        'Site overrides must not inherit Atomik field visibility.',
+    );
     assertEditorialOutput(str_contains($convert('file'), 'original.jpg'), 'File link missing.');
     $controller->record->latitude = 0;
     $controller->record->longitude = -12.5;

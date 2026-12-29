@@ -1,6 +1,10 @@
 # Release readiness
 
-## 0.6.3 preparation
+## 0.6.4 preparation
+
+Test the 0.6.3 package upgrade in each profile with the operator dependencies supplied by the new build. Check both file link formats before upgrading. Require live access checks and unchanged Markdown before reconciliation. Separately test a change between the released dependency fingerprints and reject changed output. Repeat the Atomik Full scenario on 9.5.8 with the final Dashboard bundle before publishing. Check file revocation and recovery, area selection, missing content warnings and navigation-only parents.
+
+## 0.6.3
 
 Upgrade from 0.6.2 with a running server. Verify unchanged phone links before reconciliation. Import two approved files and check numeric and UUID links, including a link that targets a different file from its image. Revoke guest access to each file separately. Require empty 404 responses and immediate removal from the complete index for every affected document. Restore access and compare the original Markdown bytes before running another export.
 

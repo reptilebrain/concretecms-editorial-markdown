@@ -9,7 +9,9 @@
 
 Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor can read `/blog/example` in HTML or request `/blog/example.md` on a site with Pretty URLs. Conversion runs locally without an AI service or API key. Concrete controls publication and guest access.
 
-**Version 0.6.3** resolves local `view_inline` links using the approved file version. A linked picture requires guest access to both the picture and the link target.
+**Version 0.6.4** adds support for reviewed Atomik templates and keeps public sections navigable when a parent has no article. Resource Content is opt-in. Review selected areas and refresh stored exports after upgrading. See [configuration](docs/configuration.md).
+
+Version 0.6.3 resolves local `view_inline` links using the approved file version. A linked picture requires guest access to both the picture and the link target.
 
 Version 0.6.2 preserves formatted telephone links and adds support for simple tables and common formatting in [static HTML blocks](docs/configuration.md). Section browsing keeps the complete index link on the first root response. See [rate limiting public lists](docs/configuration.md#rate-limiting-public-lists) for large sites.
 
@@ -44,7 +46,7 @@ Inside a Content block, embedded frames become a notice with any available title
 
 Use Concrete CMS 9.5.5 or later and PHP 8.2–8.x with DOM, XML and mbstring. The default site needs a canonical URL at the domain root. The [compatibility matrix](docs/release-readiness.md#required-version-matrix) covers Concrete 9.5.5–9.5.8. PHP Sodium is required for the on-demand lists.
 
-1. Verify **`editorial_markdown-0.6.3-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
+1. Verify **`editorial_markdown-0.6.4-dashboard.zip`** against `SHA256SUMS`. GitHub’s automatic source archives lack the bundled converter.
 2. Use your hosting file manager to extract the ZIP into Concrete’s `packages/` folder. Check for `packages/editorial_markdown/controller.php`.
 3. As superuser, open **Dashboard → Extend Concrete → Add Functionality** and install **Editorial Markdown**. Publishing starts off.
 4. Under **System & Settings → Automation → Editorial Markdown**, select the formats you want. Leave **Update method** on **When requested**, turn on **Publish the selected formats** and save.

@@ -2,9 +2,24 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.4 - Release candidate
 
-## 0.6.3 - Release candidate
+### Added
+
+- Show navigation-only parents in the experimental tree when a checked public child document is available.
+- Report missed Resource Content in Dashboard and offer an explicit choice for resource pages. Existing area profiles take precedence.
+- Convert reviewed Atomik Feature, Feature Link, Testimonial and Page List views in selected areas.
+- Convert reviewed Atomik Hero Image, Gallery and Image Slider views in selected areas, with live guest file checks.
+
+### Fixed
+
+- Keep testimonial credits without empty quotes and group consecutive omission notices in Markdown.
+
+### Security
+
+- Require league/html-to-markdown 5.2.8 or later in the 5.x series. Refresh stored exports. The reader withholds changed output until regenerated.
+
+## 0.6.3 - 2026-12-28
 
 ### Fixed
 

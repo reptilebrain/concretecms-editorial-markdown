@@ -34,18 +34,18 @@ inline_fixture() {
 }
 inline_fixture prepare
 inline_fixture old
-echo 'Verified 0.6.2 inline failure with approved files.'
+echo 'Verified 0.6.3 inline links with approved files.'
 fixture tree-record
 test -s "$test_dir/tree-state.prior"
 cp "$test_dir/optics" "$test_dir/old-optics"
 test -s "$test_dir/tree-state"
 mv packages/editorial_markdown "$test_dir/tree-old"
 # Stage the new release at upgrade time. Moving the original fixture back can
-# preserve the same whole-second mtime as 0.6.2 and leave its bytecode in OPcache.
+# preserve the same whole-second mtime as 0.6.3 and leave its bytecode in OPcache.
 cp -R "$test_dir/tree-current" packages/editorial_markdown
 test "$(stat -c %Y packages/editorial_markdown/src/ExportReader.php)" -gt \
     "$(stat -c %Y "$test_dir/tree-old/src/ExportReader.php")"
-test "$MARKDOWN_VERSION" != 0.6.2
+test "$MARKDOWN_VERSION" != 0.6.3
 concrete c5:package:update editorial_markdown
 fixture tree-after
 test -s "$test_dir/tree-state.ok"

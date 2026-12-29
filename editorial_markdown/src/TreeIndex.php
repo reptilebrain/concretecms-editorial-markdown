@@ -79,8 +79,14 @@ final class TreeIndex
         foreach ($trail as $ancestor) {
             $crumbs[] = self::link($ancestor['title'], $base . self::branch($ancestor));
         }
-        $lines = ['# ' . EditorialHtml::label($trail[$parent]['title']), '', implode(' > ', $crumbs), '',
-            self::link('Read page', $trail[$parent]['markdown']), ''];
+        $lines = ['# ' . EditorialHtml::label($trail[$parent]['title']), '', implode(' > ', $crumbs), ''];
+        if (isset($trail[$parent]['markdown'])) {
+            $lines[] = self::link('Read page', $trail[$parent]['markdown']);
+            $lines[] = '';
+        } elseif (!isset(CatalogScan::sections([$parent])[$parent])) {
+            // A guessed URL must not expose an empty or private-only section.
+            return Catalog::response($request, 404, '');
+        }
         if ($branch === '@' && $after === 0) {
             $lines[] = 'Explore links show selected sections. For all listed pages, see the '
                 . self::link('Complete index', $origin . DirectCatalog::INDEX) . '.';
@@ -102,7 +108,12 @@ final class TreeIndex
             if ($item['up'] !== $parent) {
                 continue;
             }
-            $line = '- ' . self::link($item['title'], $item['markdown']);
+            if (!isset($item['markdown']) && !isset($sections[$id], $paths[$id])) {
+                continue;
+            }
+            $line = '- ' . (isset($item['markdown'])
+                ? self::link($item['title'], $item['markdown'])
+                : EditorialHtml::label($item['title']));
             if (isset($sections[$id], $paths[$id])) {
                 $line .= ' · ' . self::link('Explore', $base . $paths[$id]);
                 if (($item['description'] ?? '') !== '') {

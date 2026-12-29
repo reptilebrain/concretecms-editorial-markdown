@@ -201,6 +201,31 @@ final class ArticleSource
         ?SelectionCheck $selection = null,
         ?array $published = null,
     ): ?array {
+        return $this->inspect($settings, $discovery, $selection, $published, false);
+    }
+
+    // Only the explicit no-content outcome can supply a section. A failed
+    // permission, file, selection or collision check must never supply a label.
+    public function navigationNode(string $path): ?array
+    {
+        $settings = $this->settings();
+        if (empty($settings['use_sitemap']) || !empty($settings['html_only'])) {
+            return null;
+        }
+        try {
+            return $this->inspect(['article_path' => $path] + $settings, true, null, null, true);
+        } catch (EditorialFileUnavailable|ExportCollision) {
+            return null;
+        }
+    }
+
+    private function inspect(
+        ?array $settings,
+        bool $discovery,
+        ?SelectionCheck $selection,
+        ?array $published,
+        bool $navigation,
+    ): ?array {
         $settings ??= $this->settings();
         if (empty($settings['enabled']) || app(User::class)->isRegistered()) {
             throw new \RuntimeException('Export requires an enabled pilot and an anonymous context.');
@@ -266,10 +291,19 @@ final class ArticleSource
             }
         }
         // Neither separators nor omission markers make a page readable.
-        if ($inputs && !array_filter(array_column($inputs, 2), static fn($html) => $html !== null && $html !== '<hr>')) {
-            return null;
+        $empty = $inputs
+            ? !array_filter(array_column($inputs, 2), static fn($html) => $html !== null && $html !== '<hr>')
+            : !in_array($path, $settings['metadata_only_paths'] ?? [], true);
+        if ($navigation) {
+            return $empty ? [
+                'id' => (int) $page->getCollectionID(),
+                'version' => (int) $page->getVersionID(),
+                'up' => (int) $page->getCollectionParentID(),
+                'title' => $page->getCollectionName(),
+                'url' => $url,
+            ] : null;
         }
-        if (!$inputs && !in_array($path, $settings['metadata_only_paths'] ?? [], true)) {
+        if ($empty) {
             return null;
         }
         $data = [
@@ -285,7 +319,8 @@ final class ArticleSource
             'blocks' => $inputs,
             'files' => $parser->files(),
         ];
-        $inputsForHash = [$settings, $data, $adapterHashes, hash_file('sha256', __FILE__),
+        $fingerprintSettings = $this->fingerprintSettings($page, $path, $settings, $areas);
+        $inputsForHash = [$fingerprintSettings, $data, $adapterHashes, hash_file('sha256', __FILE__),
             hash_file('sha256', __DIR__ . '/EditorialHtml.php'), hash_file('sha256', __DIR__ . '/ExportStore.php'),
             hash_file('sha256', $settings['dependency_lock'])];
         $fingerprint = hash('sha256', serialize($inputsForHash));
@@ -296,11 +331,60 @@ final class ArticleSource
         return $data + ['fingerprint' => $fingerprint];
     }
 
+    public static function canChooseResourceContent(array $settings): bool
+    {
+        return !empty($settings['use_sitemap'])
+            && !isset($settings['area_profiles']['type:resource'])
+            && !in_array('Resource Content', $settings['areas'] ?? [], true);
+    }
+
+    public static function resourceContentEnabled(array $settings): bool
+    {
+        // Concrete stores scalar configuration in a text column. Only explicit opt-in counts.
+        return in_array($settings['resource_content'] ?? null, [true, 1, '1'], true);
+    }
+
+    private function fingerprintSettings(Page $page, string $path, array $settings, array $areas): array
+    {
+        // Keep the pre-option fingerprint unless the switch actually adds an area.
+        // Selection and guest checks above always use the full, live configuration.
+        if (array_key_exists('resource_content', $settings)) {
+            unset($settings['resource_content']);
+            if ($areas !== $this->areas($page, $path, $settings)) {
+                $settings['resource_content'] = true;
+            }
+        }
+        return $settings;
+    }
+
     private function areas(Page $page, string $path, array $settings): array
     {
-        return $settings['area_profiles'][$path]
-            ?? $settings['area_profiles']['type:' . $page->getCollectionTypeHandle()]
-            ?? $settings['areas'];
+        $type = $page->getCollectionTypeHandle();
+        $profile = $settings['area_profiles'][$path] ?? $settings['area_profiles']['type:' . $type] ?? null;
+        if ($profile !== null) {
+            return $profile;
+        }
+        $areas = $settings['areas'];
+        if ($type === 'resource' && self::resourceContentEnabled($settings)
+            && self::canChooseResourceContent($settings)) {
+            $areas[] = 'Resource Content';
+        }
+        return $areas;
+    }
+
+    // Only inspect placement metadata. Never convert an unselected block as the administrator.
+    public function missedResourceContent(Page $page, string $path, array $settings): bool
+    {
+        if (!app(User::class)->isSuperUser() || $page->getCollectionTypeHandle() !== 'resource'
+            || in_array('Resource Content', $this->areas($page, $path, $settings), true)
+            || !$this->isSelected($page, ['article_path' => $path] + $settings)) {
+            return false;
+        }
+        $area = Area::get($page, 'Resource Content');
+        return $area && !$area->isGlobalArea() && (bool) app(Connection::class)->fetchOne(
+            'SELECT 1 FROM CollectionVersionBlocks WHERE cID=? AND arHandle=? AND (cvID=? OR cbIncludeAll=1) LIMIT 1',
+            [$page->getCollectionID(), 'Resource Content', $page->getVersionID()],
+        );
     }
 
     private function ignored(string $type, array $settings): bool
@@ -309,7 +393,7 @@ final class ArticleSource
             || ($type === 'search' && !array_key_exists($type, $settings['block_converters'] ?? []));
     }
 
-    private function converter(Block $block, string $type, array $settings): string|StaticHtmlConverter|null
+    private function converter(Block $block, string $type, array $settings): string|BlockConverter|null
     {
         if (array_key_exists($type, $settings['block_converters'] ?? [])) {
             return $settings['block_converters'][$type] ?? '';
@@ -320,13 +404,16 @@ final class ArticleSource
             'html' => StaticHtmlConverter::class,
             default => null,
         };
-        if (!$class) {
+        if (!$class && !in_array($type, ['feature_link', 'hero_image', 'gallery', 'image_slider'], true)) {
             return null;
         }
         // Custom views may deliberately withhold fields shown by the default template.
         $view = (new BlockViewTemplate($block))->getTemplate();
-        if (!$view || !realpath($view) || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+        if (!$view || !realpath($view)) {
             return null;
+        }
+        if (!$class || realpath($view) !== realpath(DIR_BASE_CORE . '/blocks/' . $type . '/view.php')) {
+            return AtomikConverter::resolve($block, $type, $view);
         }
         if ($type === 'html') {
             $controller = $this->scanning ? $this->placements?->htmlController($block) : null;
