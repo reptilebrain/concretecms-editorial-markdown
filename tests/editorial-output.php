@@ -484,8 +484,8 @@ namespace {
     foreach ([
         ['62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf', 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac'],
         ['6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd', 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2'],
-        ['17fe6349fe1b1905af3bb22e0d40950caec4eff17c3044a16d2993f0b8bf0e78', 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac'],
-        ['fc2a1866fa348a9d4c24bfcce67d6adf754e1f7059074e191f0411c322a3c5d4', 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2'],
+        ['9df8a4796e148bd5567e895f72b70bbe0c155d32039cdac42edf59244740b6e8', 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac'],
+        ['9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb', 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2'],
     ] as [$currentLock, $previousLock]) {
         $oldInputs = $v063;
         $oldInputs[0] = $live[0];
@@ -503,7 +503,7 @@ namespace {
     // A converter-only update can retain a document only if fresh bytes still agree.
     foreach ([
         [hash_file('sha256', dirname(__DIR__) . '/dependencies/composer.lock'), '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf'],
-        ['fc2a1866fa348a9d4c24bfcce67d6adf754e1f7059074e191f0411c322a3c5d4', '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd'],
+        ['9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb', '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd'],
     ] as [$currentLock, $previousLock]) {
         $oldInputs = $live;
         $oldInputs[6] = $previousLock;
@@ -607,7 +607,7 @@ namespace {
     foreach ([
         'code with tilde' => ['<p>Text ~pair <code>~&lt;sample&gt;</code></p>', 'Text ~pair <code>&#126;&#60;sample&#62;</code>'],
         'code inside link' => ['<p><a href="https://example.test/">Guide <code>](two)</code></a></p>', '[Guide <code>&#93;&#40;two&#41;</code>](https://example.test/)'],
-        'link label' => ['<p><a href="https://example.test/">Guide [part](two)</a></p>', '[Guide \\[part&#93;(two)](https://example.test/)'],
+        'link label' => ['<p><a href="https://example.test/">Guide [part](two)</a></p>', '[Guide &#91;part&#93;(two)](https://example.test/)'],
         'inline' => ['<p>Install <code><span>example-package</span></code> today.</p>', 'Install `example-package` today.'],
         'nested' => ['<code><span><b>one</b> two</span></code>', '`one two`'],
         'spaces' => ['<code><span>a  b</span></code>', '`a  b`'],

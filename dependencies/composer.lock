@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9d2210ca2b4459a29af508628b128a58",
+    "content-hash": "22f50555dc6117ebe1c9de9f8b15aafe",
     "packages": [
         {
             "name": "league/html-to-markdown",
-            "version": "5.2.9",
+            "version": "5.2.10",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/html-to-markdown.git",
-                "reference": "fea348debd67abd17e4359d124b19f3abf14739c"
+                "reference": "3b35df28df0c9d2ba4e136e5097e1548589284bf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/html-to-markdown/zipball/fea348debd67abd17e4359d124b19f3abf14739c",
-                "reference": "fea348debd67abd17e4359d124b19f3abf14739c",
+                "url": "https://api.github.com/repos/thephpleague/html-to-markdown/zipball/3b35df28df0c9d2ba4e136e5097e1548589284bf",
+                "reference": "3b35df28df0c9d2ba4e136e5097e1548589284bf",
                 "shasum": ""
             },
             "require": {
@@ -74,7 +74,7 @@
             ],
             "support": {
                 "issues": "https://github.com/thephpleague/html-to-markdown/issues",
-                "source": "https://github.com/thephpleague/html-to-markdown/tree/5.2.9"
+                "source": "https://github.com/thephpleague/html-to-markdown/tree/5.2.10"
             },
             "funding": [
                 {
@@ -90,8 +90,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-29T12:33:54+00:00",
-            "published-time": "2026-12-29T12:37:39+00:00"
+            "time": "2026-12-29T15:44:52+00:00",
+            "published-time": "2026-12-29T15:48:02+00:00"
         }
     ],
     "packages-dev": [

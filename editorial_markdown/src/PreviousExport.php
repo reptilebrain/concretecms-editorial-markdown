@@ -35,8 +35,8 @@ final class PreviousExport
         }
         // Only the converter lock changed since 0.6.4. Keep every live source input.
         $lock064 = match ($inputs[6]) {
-            '17fe6349fe1b1905af3bb22e0d40950caec4eff17c3044a16d2993f0b8bf0e78' => '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf',
-            'fc2a1866fa348a9d4c24bfcce67d6adf754e1f7059074e191f0411c322a3c5d4' => '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd',
+            '9df8a4796e148bd5567e895f72b70bbe0c155d32039cdac42edf59244740b6e8' => '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf',
+            '9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb' => '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd',
             default => null,
         };
         if ($lock064 !== null) {
