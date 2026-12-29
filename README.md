@@ -9,15 +9,9 @@
 
 Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor can read `/blog/example` in HTML or request `/blog/example.md` on a site with Pretty URLs. Conversion runs locally without an AI service or API key. Concrete controls publication and guest access.
 
-**Version 0.6.4** adds support for reviewed Atomik templates and keeps public sections navigable when a parent has no article. Resource Content is opt-in. Review selected areas and refresh stored exports after upgrading. See [configuration](docs/configuration.md).
+[Download Editorial Markdown 0.6.4](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.4) · [Install from the Dashboard ZIP](#install-from-the-dashboard-zip) · [Changelog](CHANGELOG.md)
 
-Version 0.6.3 resolves local `view_inline` links using the approved file version. A linked picture requires guest access to both the picture and the link target.
-
-Version 0.6.2 preserves formatted telephone links and adds support for simple tables and common formatting in [static HTML blocks](docs/configuration.md). Section browsing keeps the complete index link on the first root response. See [rate limiting public lists](docs/configuration.md#rate-limiting-public-lists) for large sites.
-
-Version 0.6.1 fixed images inserted in Content blocks, separated figure captions from images and removed editor formatting from inline code.
-
-Version 0.6.0 introduced experimental [section browsing](docs/configuration.md#experimental-tree-index) for incremental exports. Follow breadcrumbs and links to the next group of pages, or use the complete text index. Dashboard now shows the progress of a block review and lets you pause and resume it. To build the Dashboard ZIP from source, see the [build instructions](docs/development.md#build-a-release). For an existing installation, start with [upgrading safely](docs/installation.md#upgrade-pause-and-remove).
+**Upgrading to 0.6.4?** Replace the complete Dashboard bundle. For a private Composer installation, update `league/html-to-markdown` to 5.2.8 or later in the 5.x series. Review the selected areas and [refresh stored exports](docs/installation.md#upgrade-pause-and-remove). Pages whose output has changed may return 404 until refreshed.
 
 ## Choose what to publish
 
@@ -28,6 +22,10 @@ Version 0.6.0 introduced experimental [section browsing](docs/configuration.md#e
 | Page list for apps (JSON) | A paginated list for software that reads your site |
 
 Use any combination. If Markdown pages are off, the lists link to HTML. The package leaves your existing `llms.txt` alone. You can [select pages individually](docs/configuration.md#page-selection) or use Concrete’s sitemap rules.
+
+With **Update changed pages only**, you can also offer an experimental [section index](docs/configuration.md#experimental-tree-index). Open `/llms-index.txt?tree=@` with the default index path and Pretty URLs. Follow **Explore** to browse a section, even when its landing page has no article of its own. For example, a public Blog section can lead to guest-visible posts without creating an empty `/blog.md`.
+
+Each group contains up to 50 candidates. Guest checks can shorten the list. Follow **Next pages** even if a group is empty. The regular `/llms-index.txt` still lists the whole site. For larger sites, review [rate limiting for public lists](docs/configuration.md#rate-limiting-public-lists).
 
 <details>
 <summary>View publishing options in the Concrete CMS Dashboard</summary>
@@ -40,7 +38,15 @@ Use any combination. If Markdown pages are off, the lists link to HTML. The pack
 
 In Main, the package reads Content and Image blocks plus the standard views of FAQ, YouTube, File, Page List, Feature, Testimonial, Google Map and Horizontal Rule. It also converts simple static HTML and skips Search by default. New Dashboard installations keep readable content and mark the position of blocks without a converter. Choose **strict** to withhold the whole page instead. Existing installations retain strict behavior until you opt in. Both modes respect guest permissions. See [block handling](docs/configuration.md#unsupported-blocks) and [block adapters](docs/block-adapters.md).
 
-Inside a Content block, embedded frames become a notice with any available title. Audio and video use a generic link label when the author supplied none. The converter never fetches external media.
+### Using the Atomik theme
+
+Version 0.6.4 recognizes [selected stock views](docs/configuration.md#unsupported-blocks) for Feature, Feature Link, Testimonial, Page List, Hero Image, Gallery and Image Slider. Modified templates need a separate converter. Guests must have access to every referenced file. Forms, boards and document libraries remain available through HTML.
+
+If a resource card links to a page that returns 404 in Markdown, run [Diagnostics](docs/configuration.md#check-markdown-coverage). Review the text and choose **Publishing → Include Resource Content** if you want to publish it. This [optional setting](docs/configuration.md#review-resource-pages) applies to resource pages and leaves Resource Data unselected. Existing area profiles take precedence.
+
+### Content blocks
+
+Linked pictures require guest access to both the image and the target file. Embedded frames become a notice with any available title. Audio and video use a generic link label when the author supplied none. The converter never fetches external media.
 
 ## Install from the Dashboard ZIP
 
@@ -90,4 +96,4 @@ By Per
 
 ## Working on the package
 
-The installable code lives in `editorial_markdown/`. The `examples/` directory contains operator scripts. Use a full source checkout for the [release checks](docs/development.md) and [integration tests](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/tests/integration).
+See [Build a release](docs/development.md#build-a-release) to create the ZIP files. The installable code lives in `editorial_markdown/`. The `examples/` directory contains operator scripts. Use a full source checkout for the [release checks](docs/development.md) and [integration tests](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/tests/integration).

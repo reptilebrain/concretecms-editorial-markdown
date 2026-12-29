@@ -2,7 +2,7 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## 0.6.4 - Release candidate
+## 0.6.4 - 2026-12-29
 
 ### Added
 
