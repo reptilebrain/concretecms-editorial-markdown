@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Concrete\Package\EditorialMarkdown\Src;
 
 use Concrete\Core\Block\Block;
+use Concrete\Core\Database\Connection\Connection;
 use Concrete\Core\Http\Request;
 use Concrete\Core\Permission\Checker;
 use Concrete\Core\Summary\SummaryObject;
@@ -18,6 +19,11 @@ final class AtomikConverter implements BlockConverter
 {
     // Reviewed Concrete 9.5.8 files. A matching filename alone cannot establish field visibility.
     private const FILES = [
+        'blocks/gallery/view.php' => '631d49692937f2460f83309571db1dfcc6daf96563f51d744945586fa6e062db',
+        'blocks/gallery/templates/logos.php' => '8c1205149b34cdde078ac21a414ece4f998caef1bc876a1259dafab1eab584b4',
+        'blocks/hero_image/templates/offset_title.php' => 'fb220ff8dd0c0f7e5c87321e9c4dc809af7fa00b51af53936e011ce8ca31e3d8',
+        'blocks/image_slider/view.php' => '08bba5ec7baab3c7c28b4a54509482a99aac05f82710ff00b975935a8a2a804b',
+        'blocks/image_slider/templates/hero_slider.php' => 'f298ebcfa668ee75fe2c21b277f6b29973a1c168eccfed3abc1ed1ddb3748f46',
         'blocks/feature/templates/stacked.php' => '4d5db6983f63a282a9a89f9bec19755ba22a7aa35e5aa8d9189f14203710bf7d',
         'blocks/feature/templates/stacked_primary.php' => '36a81f11a6f9661490a6eae3c3361258c72b23713dbfd8e75acf97d48c7a9b24',
         'blocks/feature_link/view.php' => 'c66bebde776debf30c619c0ce5cbee2b99885df91a96382e6f98df10eccd120c',
@@ -41,6 +47,9 @@ final class AtomikConverter implements BlockConverter
     public static function resolve(Block $block, string $type, string $file): ?self
     {
         $class = match ($type) {
+            'gallery' => \Concrete\Block\Gallery\Controller::class,
+            'hero_image' => \Concrete\Block\HeroImage\Controller::class,
+            'image_slider' => \Concrete\Block\ImageSlider\Controller::class,
             'feature' => \Concrete\Block\Feature\Controller::class,
             'feature_link' => \Concrete\Block\FeatureLink\Controller::class,
             'testimonial' => \Concrete\Block\Testimonial\Controller::class,
@@ -48,7 +57,7 @@ final class AtomikConverter implements BlockConverter
             default => null,
         };
         $template = basename($file);
-        $relative = "blocks/$type/" . ($type === 'feature_link' ? '' : 'templates/') . $template;
+        $relative = "blocks/$type/" . ($template === 'view.php' ? '' : 'templates/') . $template;
         if (!$class || !self::stock($file, $relative)) {
             return null;
         }
@@ -61,8 +70,19 @@ final class AtomikConverter implements BlockConverter
 
     public function convert(Block $block, EditorialHtml $html): string
     {
-        if ($block->getBlockTypeHandle() === 'page_list') {
-            return $this->cards($block, $html);
+        switch ($block->getBlockTypeHandle()) {
+            case 'page_list':
+                return $this->cards($block, $html);
+            case 'gallery':
+                return $this->gallery($block->getBlockID(), $html);
+            case 'image_slider':
+                return $this->slides($block->getBlockID(), $html);
+            case 'hero_image':
+                $hero = $this->controller->getBlockControllerData();
+                if (!$hero->image) {
+                    return '';
+                }
+                return $this->image($html, (int) $hero->image) . $this->feature($hero, $html, true);
         }
         $record = $this->controller->getBlockControllerData();
         return match ($this->template) {
@@ -72,9 +92,73 @@ final class AtomikConverter implements BlockConverter
         };
     }
 
+    // Resolve each file through the guest parser without adding File Manager metadata.
+    private function image(EditorialHtml $html, int $id, string $alt = '', string $link = ''): string
+    {
+        $tag = '<img src="{CCM:FID_' . $id . '}" alt="' . h($alt) . '">';
+        if ($link !== '') {
+            $tag = '<a href="' . h($link) . '">' . $tag . '</a>';
+        }
+        return $html->content('<p>' . $tag . '</p>');
+    }
+
+    private function gallery(int $id, EditorialHtml $html): string
+    {
+        // Gallery::view also builds editor metadata and thumbnails. Only read the
+        // ordered file IDs and the two public labels used by the regular view.
+        $logos = $this->template === 'logos.php';
+        $query = $logos
+            ? 'SELECT fID FROM btGalleryEntries WHERE bID = ? ORDER BY idx, eID'
+            : "SELECT e.fID, c.value AS caption, h.value AS hover
+                FROM btGalleryEntries e
+                LEFT JOIN btGalleryEntryDisplayChoices c ON c.entryID = e.eID AND c.dcKey = 'caption'
+                LEFT JOIN btGalleryEntryDisplayChoices h ON h.entryID = e.eID AND h.dcKey = 'hover_caption'
+                WHERE e.bID = ? ORDER BY e.idx, e.eID";
+        $out = '';
+        foreach (app(Connection::class)->fetchAllAssociative($query, [$id]) as $row) {
+            $out .= $this->image($html, (int) $row['fID']);
+            if (!$logos) {
+                foreach (array_unique([(string) $row['caption'], (string) $row['hover']]) as $label) {
+                    if (trim($label) !== '') {
+                        $out .= '<p>' . h($label) . '</p>';
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function slides(int $id, EditorialHtml $html): string
+    {
+        // Preserve Concrete placeholders until the guest parser checks their targets.
+        $rows = app(Connection::class)->fetchAllAssociative(
+            'SELECT fID, linkURL, internalLinkCID, title, description FROM btImageSliderEntries WHERE bID = ? ORDER BY sortOrder',
+            [$id],
+        );
+        $out = '';
+        foreach ($rows as $row) {
+            $url = (string) $row['linkURL'];
+            if ($url === '' && $row['internalLinkCID']) {
+                $url = '{CCM:CID_' . (int) $row['internalLinkCID'] . '}';
+            }
+            $title = trim((string) $row['title']);
+            $out .= $this->image($html, (int) $row['fID'], $title ?: 'slide', $url);
+            if ($title !== '') {
+                $out .= '<h2>' . h($title) . '</h2>';
+            }
+            if ($row['description']) {
+                $out .= $html->content((string) $row['description']);
+            }
+        }
+        return $out;
+    }
+
     private function feature(object $record, EditorialHtml $html, bool $button): string
     {
         $tag = in_array($record->titleFormat, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'], true) ? $record->titleFormat : 'h3';
+        if ($this->template === 'offset_title.php') {
+            $tag = 'h1';
+        }
         $url = (string) ($button ? $record->buttonExternalLink : $record->externalLink);
         $id = (int) ($button ? $record->buttonInternalLinkCID : $record->internalLinkCID);
         if ($url === '' && $id) {

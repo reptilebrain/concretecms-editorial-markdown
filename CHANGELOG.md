@@ -4,6 +4,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+### Added
+
+- Convert reviewed Atomik Hero Image, Gallery and Image Slider views in selected areas, with live guest file checks.
+
+### Fixed
+
+- Keep testimonial credits without empty quotes and group consecutive omission notices in Markdown.
+
 ## 0.6.3 - Release candidate
 
 ### Fixed

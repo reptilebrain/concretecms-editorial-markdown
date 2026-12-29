@@ -404,7 +404,7 @@ final class ArticleSource
             'html' => StaticHtmlConverter::class,
             default => null,
         };
-        if (!$class && $type !== 'feature_link') {
+        if (!$class && !in_array($type, ['feature_link', 'hero_image', 'gallery', 'image_slider'], true)) {
             return null;
         }
         // Custom views may deliberately withhold fields shown by the default template.

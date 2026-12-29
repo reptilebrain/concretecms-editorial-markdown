@@ -308,12 +308,14 @@ final class EditorialHtml
             $parts[] = 'By ' . self::label($data['author']);
         }
         $anchors = [];
-        $hasOmissions = false;
         $hasContent = false;
-        foreach ($data['blocks'] as [, , $html]) {
+        $previousOmission = false;
+        foreach ($data['blocks'] as [, $type, $html]) {
             if ($html === null) {
-                $parts[] = self::OMISSION;
-                $hasOmissions = true;
+                if (!$previousOmission) {
+                    $parts[] = self::OMISSION;
+                }
+                $previousOmission = true;
                 continue;
             }
             $doc = new DOMDocument('1.0', 'UTF-8');
@@ -322,6 +324,11 @@ final class EditorialHtml
                 LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
             );
             $xpath = new DOMXPath($doc);
+            if ($type === 'testimonial') {
+                foreach (iterator_to_array($xpath->query('//blockquote[not(normalize-space()) and not(.//img or .//a)]')) as $quote) {
+                    $quote->remove();
+                }
+            }
             // League treats markup inside code as literal HTML. Unwrap only editor formatting
             // so escaped tags stay text and preformatted examples retain their original markup.
             $formatting = '//code[not(ancestor::pre)]//*[self::span or self::b or self::strong or self::i'
@@ -397,11 +404,14 @@ final class EditorialHtml
             $body = $doc->getElementsByTagName('body')->item(0);
             $markdown = $converter->convert($doc->saveHTML($body));
             $section = trim(strtr($markdown, $anchors));
-            $hasContent = $hasContent || $section !== '';
+            if ($section !== '') {
+                $previousOmission = false;
+                $hasContent = true;
+            }
             $parts[] = $section;
         }
-        if ($hasOmissions && !$hasContent) {
-            throw new \RuntimeException('No readable content remains after omitting unsupported blocks.');
+        if ($data['blocks'] && !$hasContent) {
+            throw new \RuntimeException('No readable content remains after conversion.');
         }
         return implode("\n\n", array_filter($parts, static fn($section) => $section !== '')) . "\n";
     }

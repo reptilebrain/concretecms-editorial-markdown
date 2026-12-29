@@ -9,7 +9,8 @@ defined('C5_EXECUTE') or die('Access Denied.');
 // Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2 and 0.6.3 exports while the normal worker catches up.
 final class PreviousExport
 {
-    private const CURRENT_HTML = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
+    private const CURRENT_HTML = '38b2b24c724a955a205c4c79be2859232649eb03055f1d147cb89f24e75584df';
+    private const HTML_063 = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
     private const HTML_062 = 'ae2b6fb00c383314d63764ba6162060df3c134cfe6d5c05b54d0b6b4ca3aa46e';
     private const CURRENT_STATIC = 'd27f7e58ae7aa49fe29e74d2858f7af11e2578163ffad7b95876dcd15fb0a869';
     private const PRIOR_STATIC = 'c55ea3e8e1913d54eb04a9cdc6d098918ad90dc90bbf652fc52d8c7d1a42de9a';
@@ -32,7 +33,8 @@ final class PreviousExport
         if ($stockHtml && $adapters['html'] !== self::CURRENT_STATIC) {
             return false;
         }
-        // Tree-only navigation changed ArticleSource, not the document payload.
+        // Compare with the released renderer only when the current payload still matches.
+        $inputs[4] = self::HTML_063;
         $inputs[3] = self::SOURCE_063;
         if (hash('sha256', serialize($inputs)) === $fingerprint) {
             return hash('sha256', ExportStore::payload($data, $settings)) === $digest;

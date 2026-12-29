@@ -93,6 +93,13 @@ namespace Concrete\Core\Database\Connection {
     {
         public function fetchAllAssociative(string $query, array $parameters): array
         {
+            if ($parameters === [17] && str_contains($query, 'btGalleryEntries')) {
+                return [['fID' => 12, 'caption' => 'Gallery <label>', 'hover' => 'Hover label']];
+            }
+            if ($parameters === [17] && str_contains($query, 'btImageSliderEntries')) {
+                return [['fID' => 12, 'title' => 'Slide', 'description' => '<p>Slide body</p>',
+                    'internalLinkCID' => 0, 'linkURL' => 'javascript:alert(1)']];
+            }
             if ($parameters !== [17] || !str_contains($query, 'btFaqEntries')) {
                 throw new \LogicException('Unexpected FAQ query.');
             }
@@ -256,6 +263,7 @@ namespace {
     $prior = $live;
     $live[4] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/EditorialHtml.php');
     $v063 = $live;
+    $v063[4] = '7133bf84d62b338eb204dc2a54149a670479a3d9283da24f497e05eccd069a56';
     $live[3] = hash_file('sha256', dirname(__DIR__) . '/editorial_markdown/src/ArticleSource.php');
     $hash063 = hash('sha256', serialize($v063));
     assertEditorialOutput(PreviousExport::matches($live, $hash063, $digest), 'Lost unchanged 0.6.3 export.');
@@ -473,6 +481,22 @@ namespace {
     $output = EditorialHtml::markdown($partial, $autoload);
     assertEditorialOutput(str_contains($output, "Before\n\n$notice\n\nAfter"), 'Omission position changed.');
     assertEditorialOutput(!str_contains($output, 'private_handle'), 'Internal block handle exposed.');
+    $partial['blocks'] = [[1, 'x', null], [2, 'y', null], [3, 'content', '<p>Visible</p>'], [4, 'x', null]];
+    $compact = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(substr_count($compact, $notice) === 2 && count($partial['blocks']) === 4
+        && str_contains($compact, "$notice\n\nVisible\n\n$notice"), 'Incorrect adjacent omission grouping.');
+    $partial['blocks'] = [[1, 'testimonial', '<blockquote><p>  </p></blockquote><p>Guest</p>'],
+        [2, 'testimonial', '<blockquote><p>Public quote</p></blockquote>']];
+    $quotes = EditorialHtml::markdown($partial, $autoload);
+    assertEditorialOutput(substr_count($quotes, '> ') === 1 && str_contains($quotes, 'Guest')
+        && str_contains($quotes, '> Public quote'), 'Empty quote or missing credit.');
+    $partial['blocks'] = [[1, 'testimonial', '<blockquote><p></p></blockquote>']];
+    try {
+        EditorialHtml::markdown($partial, $autoload);
+        throw new LogicException('Empty quote produced a document.');
+    } catch (RuntimeException $error) {
+        assertEditorialOutput(str_contains($error->getMessage(), 'No readable content'), 'Unexpected empty document error.');
+    }
     $partial['blocks'] = [[1, 'content', '<p> </p>'], [2, 'private_handle', null]];
     try {
         EditorialHtml::markdown($partial, $autoload);
@@ -859,6 +883,37 @@ namespace {
         $credit = $atomikView($name, 'testimonial', ['paragraph' => ' ', 'awardImageID' => $name === 'testimonial_circle.php' ? 99999 : 0]);
         assertEditorialOutput(str_contains($credit, 'Sam') && !str_contains($credit, 'Hidden')
             && !str_contains($credit, 'blockquote'), 'Empty or hidden testimonial fields.');
+    }
+    $mediaViews = [
+        ['view.php', 'gallery', []], ['logos.php', 'gallery', []],
+        ['hero_slider.php', 'image_slider', []], ['view.php', 'image_slider', []],
+        ['offset_title.php', 'hero_image', ['image' => 12, 'body' => '<p>Hero body</p>',
+            'buttonExternalLink' => '', 'buttonInternalLinkCID' => 0, 'buttonFileLinkID' => 0, 'buttonText' => '']],
+    ];
+    foreach ($mediaViews as [$template, $type, $fields]) {
+        $media = $atomikView($template, $type, $fields);
+        assertEditorialOutput(str_contains($media, $pictureUrl) && !str_contains($media, 'Approved image')
+            && !str_contains($media, 'Image Creator') && !str_contains($media, 'javascript:'), "Unsafe media $template");
+        if ($type === 'gallery') {
+            assertEditorialOutput(str_contains($media, 'Gallery &lt;label&gt;') === ($template !== 'logos.php')
+                && str_contains($media, 'Hover label') === ($template !== 'logos.php'), 'Gallery label scope.');
+        } else {
+            assertEditorialOutput(str_contains($media, $type === 'hero_image' ? 'Hero body' : 'Slide body'), 'Missing media text.');
+        }
+        foreach (['deny', 'unapproved'] as $failure) {
+            Checker::$allowed = $failure !== 'deny';
+            \Concrete\Core\Entity\File\Version::$approved = $failure !== 'unapproved';
+            try {
+                $atomikView($template, $type, $fields);
+                throw new LogicException("Unavailable file accepted by $template");
+            } catch (EditorialFileUnavailable) {
+                // Withhold the complete document.
+            } finally {
+                Checker::$allowed = true;
+                \Concrete\Core\Entity\File\Version::$approved = true;
+            }
+        }
+        assertEditorialOutput($atomikView($template, $type, $fields) === $media, 'Media recovery changed output.');
     }
     assertEditorialOutput(AtomikConverter::resolve(new Block(__FILE__), 'feature_link', __FILE__) === null,
         'Site overrides must not inherit Atomik field visibility.');

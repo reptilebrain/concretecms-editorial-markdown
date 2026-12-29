@@ -146,7 +146,7 @@ Read the [benchmark and snapshot limits](performance.md) before enabling this op
 
 Set **When a block cannot be converted to Markdown** under Publishing. The same policy applies to direct delivery and background exports. Run a fresh export or a complete incremental scan after changing a stored profile.
 
-- **Tolerant** keeps readable sections in order. Each unmapped block gets a generic notice where its content would appear. Readers can follow the original article link at the top of the document. No block handle, settings or rendered output are included. A notice alone cannot qualify a page for publication.
+- **Tolerant** keeps readable sections in order. Consecutive unmapped blocks share one generic notice. A readable section separates notices. Each block remains in the verification inputs and Dashboard still reports unsupported types per page. Readers can follow the original article link at the top of the document. No block handle, settings or rendered output are included. A notice alone cannot qualify a page for publication.
 - **Strict** withholds a page containing any unmapped editorial block. The Markdown URL returns 404 and the page is omitted from the Markdown index and JSON list.
 
 New Dashboard configurations start in tolerant mode. Existing configurations without the `unsupported_blocks` key remain strict. Set the key to `'tolerant'` or `'strict'` for programmatic configuration. Review the additional pages that could become available before opting in.
@@ -166,6 +166,8 @@ Search is skipped by default after checking block access. It produces no omissio
 Google Map links to Google Maps using the coordinates exposed by the standard template. The link uses the public title or “Google Maps” when no title is set. The converter makes no external requests and omits the saved address. Horizontal Rule becomes a Markdown thematic break. Separators alone do not qualify a page for export.
 
 Atomik support covers the stock Feature stacked and stacked primary views, Feature Link, Testimonial circle and hero, and Page List blog entry grid and resource list. The converter checks the resolved files against the reviewed Concrete 9.5.8 originals. Modified views require a separate converter. Cards link to guest-visible pages using the matching stock summary template. Resource cards include descriptions. Blog cards omit descriptions. Forms, icons and card thumbnails are omitted. Enabling Resource Content remains a separate choice for the documents behind the links.
+
+Atomik media support covers Hero Image (offset title), Gallery (standard and logos), and Image Slider (standard and hero slider) in selected areas. The regular gallery includes captions and hover text. Logos omit both. These adapters do not add File Manager descriptions or custom metadata. The guest must be able to view every included file and its approved version. A revoked file can temporarily withhold multiple documents and their index links, including an entire tree branch when its parent is withheld. Restore access or remove the reference and refresh the export. Page Header is not selected automatically. Forms, boards and document libraries still require the HTML site.
 
 Page List uses the first batch of guest-visible entries and respects the name, description and truncation settings. It skips aliases and explicitly excluded pages. A change to a listed page can invalidate a stored document containing the list. That document may return 404 until a background export refreshes it. Rebuild stored exports after upgrading.
 
