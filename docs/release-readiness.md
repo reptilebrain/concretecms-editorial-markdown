@@ -57,3 +57,5 @@ Run `bash scripts/release-matrix.sh --check` from a source checkout. The receipt
 ## Operational note
 
 Earlier tests with a two-second PHP-FPM idle timeout intermittently withheld an expected document on 9.5.7. The cause remains open. Test a cold request after the configured idle timeout and verify the Dashboard save redirect when switching modes. Keep guest checks enabled.
+
+[Documentation by task](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/docs)

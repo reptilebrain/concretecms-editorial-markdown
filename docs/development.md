@@ -68,3 +68,5 @@ For verifier changes, test CLI, static and on-demand FPM separately. Record the 
 Run **PHP checks** manually on main to prepare a new GitHub release draft after CI succeeds. Review the release notes, include installation and upgrade guidance, verify the uploaded checksums and test the exact archive on isolated Staging before publication. Changing documentation after a draft build does not update attached archives. The operator and developer archives include documentation. Review the target commit and compare their contents before publishing. The workflow refuses to replace an existing draft.
 
 The release test validates the Composer manifest, audits locked dependencies and exercises both the operator ZIP and a private Composer consumer. Use [the release checklist](release-readiness.md) to record results. An existing version or draft requires manual review.
+
+[Documentation by task](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/docs)

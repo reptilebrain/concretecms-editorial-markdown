@@ -4,7 +4,7 @@ Concrete owns publication state, content and access decisions. Fresh Dashboard i
 
 ## Direct delivery
 
-ExportMiddleware accepts anonymous GET and HEAD requests. It resolves [dedicated routes](configuration.md#direct-discovery) or a front controller path and strictly validated query. ArticleSource checks the selected page and collisions. DirectReader reads the source twice, converting once between reads. It compares fingerprints and rechecks the database settings through a fresh repository before sending bytes. A revoked page, a changed source or an unavailable file withholds the body.
+ExportMiddleware accepts anonymous GET and HEAD requests. It resolves [dedicated routes](discovery.md#direct-discovery) or a front controller path and strictly validated query. ArticleSource checks the selected page and collisions. DirectReader reads the source twice, converting once between reads. It compares fingerprints and rechecks the database settings through a fresh repository before sending bytes. A revoked page, a changed source or an unavailable file withholds the body.
 
 Each read uses a distinct Stash namespace with the existing request cache and driver. File checks revalidate approved versions and guest access using a local Doctrine manager. The original namespace is restored even on exceptions. Callback writes through the scoped pool are temporary. Raw driver operations bypass the namespace. This is a freshness check within one request, without transactional guarantees after the final check.
 
@@ -39,7 +39,7 @@ The `alternate` switch defaults to off. This hint can help software find a docum
 
 The middleware checks successful anonymous HTML GET requests on the canonical origin. It skips requests with query strings or authorization headers, full-page cache hits, existing Link or Age headers, encoded responses, duplicate hints and unsupported HTML structures. HTML must already have `no-store` or a compatible private, no-cache policy. Discovery preserves Cache-Control. Inserting a link changes the body, so the middleware removes Content-Length, ETag and Last-Modified.
 
-- Direct delivery can reuse a successful conversion fingerprint. It still checks the current source, settings and guest access. See [direct discovery](configuration.md#direct-discovery).
+- Direct delivery can reuse a successful conversion fingerprint. It still checks the current source, settings and guest access. See [direct discovery](discovery.md#direct-discovery).
 - Scheduled delivery validates the stored export.
 - Incremental delivery checks the private object and current source locally for the hint. Retrieving the document also requires independent guest verification.
 
@@ -60,3 +60,5 @@ For FPM windows of up to 50 IDs, the verifier checks the most recent version IDs
 The FPM verifier loads canonical paths independently for selected windows of up to 50 IDs. It checks the mapping again before returning results. Ambiguous paths still use Concrete lookups. CLI verification and individual document requests keep their ordinary reader. After area and block access checks, both scans may reuse a core Content or Image controller already attached to the exact block object in that request. Custom controllers use the normal lookup. No permission decisions cross requests.
 
 Before broad release, validate both transports under representative PHP-FPM workloads, review rate limits and public query privacy, measure concurrent load and deep pagination on representative content, and test activation and rollback with real route owners. No production cutover is implied.
+
+[Documentation by task](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/docs)

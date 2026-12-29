@@ -2,20 +2,11 @@
 
 Use the default site at a dedicated HTTP(S) origin with no subdirectory. Fresh Dashboard ZIP installs use direct delivery. Operators and installations with existing stored settings can continue to use scheduled exports.
 
+Check the [compatibility matrix](compatibility.md) before choosing a bundle.
+
 ## Dashboard installation
 
-The ZIP includes the converter. You need permission to place the package in Concrete's packages folder and a Concrete superuser account.
-
-1. Download `editorial_markdown-<version>-dashboard.zip` and compare the file's SHA-256 digest to the corresponding entry in `SHA256SUMS`. Use a local checksum utility. The ZIP contains one package folder with its production converter.
-2. Use your hosting file manager to extract the archive to the site's packages directory. Check for `packages/editorial_markdown/controller.php`. Avoid a second nested directory. [Concrete's manual installation flow](https://documentation.concretecms.org/user-guide/editors-reference/dashboard/add-functionality/installing-extensions-manually) discovers packages already present on disk. No custom ZIP uploader is installed.
-3. Sign in as superuser. Under **Extend Concrete → Add Functionality**, click **Install** for **Editorial Markdown**. Delivery starts disabled.
-4. Confirm the site's canonical origin in **Sites & Domains**. Pretty URLs may stay off. Open **System & Settings → Automation → Editorial Markdown**. Confirm that the installation checks pass, choose Markdown pages, turn on publishing and save.
-5. In a private window, use the links from **Your links**. With Pretty URLs enabled the default direct addresses are `/index.md`, `/llms-index.txt` and `/markdown/pages` for enabled formats. Without Pretty URLs, the server must pass the path following `index.php` to Concrete. Test a public page with a supported content block in Main. For `/blog/example`, use `/index.php/editorial-markdown?editorial_markdown=blog/example.md`. For the site root, use `/index.php/editorial-markdown?editorial_markdown=index.md`. When the server already forwards missing paths to Concrete, `/blog/example.md` can also work.
-6. Verify a successful response has type `text/markdown` and `Cache-Control: no-store`. Check exclusion and restoration from a guest session. A shared cache that ignores the query string or no-store is incompatible. Disable delivery until corrected.
-
-Use Markdown document URLs without extra parameters. For list pagination follow the links in the response. Supported path segments use lowercase ASCII letters, digits, underscores and hyphens. The portable URL expects Concrete at the root of its own origin. See [direct addresses and pagination](configuration.md#direct-discovery) for text and JSON list examples. Direct delivery needs no export task or queue. It never writes `llms.txt`. Clear the publishing checkbox and save to pause it. A disabled site may return ordinary HTML for the query URL.
-
-Existing saved profiles keep their original delivery model. Keep the matching package, configuration and private files together for rollback. See [upgrade and removal](#upgrade-pause-and-remove).
+[Install and verify the Dashboard ZIP](getting-started.md).
 
 ## Release bundles
 
@@ -23,7 +14,17 @@ For bundles named `editorial_markdown-<version>.zip`, download the ZIP and `SHA2
 
 ## Private Composer distribution
 
-The library is available from a checkout or extracted developer ZIP as a [Composer path repository](https://getcomposer.org/doc/05-repositories.md#path). It is not registered on Packagist. Create an isolated private consumer directory. In its composer.json, set the path and version to match the reviewed bundle.
+| Identifier | Use |
+| --- | --- |
+| `reptilebrain/concretecms-editorial-markdown` | GitHub repository for source, issues and releases |
+| `reptilebrain/concretecms-markdown-for-agents` | Composer library name in the root manifest, consumer requirements, path version override, lock and vendor directory |
+| `editorial_markdown` | Concrete handle, package directory and package commands |
+
+**Keep the existing Composer identifier.** Existing consumers resolve it by name. The archive builder ships the root manifest and the Composer installation test expects that exact vendor path. A rename would require coordinated changes to consumer requirements, regenerated locks, deployment paths and installation tests. Any migration should be a separate compatibility project with clean and upgrade tests for both names and a rollback to the previous manifest, lock and deployed files. The dependency project under `dependencies/` has its own manifest.
+
+Use sibling directories named `release/` and `consumer/`. Extract the developer ZIP into `release/` and save the JSON below as `consumer/composer.json`.
+
+The library is available from a checkout or extracted developer ZIP as a [Composer path repository](https://getcomposer.org/doc/05-repositories.md#path). It is not registered on Packagist. Set the path and version to match the reviewed bundle.
 
 ```json
 {
@@ -43,14 +44,16 @@ Run `composer install --no-dev --no-plugins --no-scripts` and `composer audit --
 
 ## Install
 
-1. Copy the `editorial_markdown` directory to the site's Concrete `packages` directory. The package requires Concrete CMS 9.5.5 or newer and PHP 8.2 or newer.
+1. Copy the `editorial_markdown` directory to the site's Concrete `packages` directory. The package requires Concrete CMS 9.5.5 or newer and PHP 8.2–8.x.
 2. Keep `dependencies` and the export store outside the web root. For a source checkout or developer bundle, install the locked dependency with `composer install --working-dir=dependencies --no-dev --no-plugins --no-scripts`. League HTML to Markdown is MIT licensed.
 3. Give the PHP and scheduler processes access to the dependency files and a shared writable private directory for exports. Install the package with `php concrete/bin/concrete c5:package:install editorial_markdown` from the web root.
-4. Use the [Dashboard setup](configuration.md#dashboard) for a standard installation. For a custom layout, copy [examples/configure.php](../examples/configure.php) to a private location and edit the canonical origin, dependency and store paths, index path, and area profiles. Run it via `php concrete/bin/concrete c5:exec /private/configure.php`. The example enables site-wide selection. Set `use_sitemap` to false and supply `page_id`, `page_type`, and `article_path` for one selected page.
+4. Use the [Dashboard setup](dashboard.md) for a standard installation. For a custom layout, copy [examples/configure.php](../examples/configure.php) to a private location and edit the canonical origin, dependency and store paths, index path, and area profiles. Run it via `php concrete/bin/concrete c5:exec /private/configure.php`. The example enables site-wide selection. Set `use_sitemap` to false and supply `page_id`, `page_type`, and `article_path` for one selected page.
 
 The selected index path must be free. Existing files, pages and routes take precedence. Configure the web server to pass the Markdown and index requests to Concrete. Enable Pretty URLs for site-wide stored delivery. The package queries Concrete directly and works independently of the XML sitemap's location and refresh schedule. Use the same setup for the CLI and web processes and allow `text/markdown` in the server's compression settings if desired.
 
 ## Run and verify
+
+Use these commands for scheduled full exports. For **Update changed pages only**, use the [incremental worker](#incremental-queue) instead.
 
 ```sh
 php concrete/bin/concrete task:export-editorial-markdown --dry-run
@@ -64,32 +67,15 @@ Verify GET and HEAD with an anonymous client. Check the index, Markdown content 
 
 ## Upgrade, pause and remove
 
-Upgrade the converter alongside the package. Replace the entire Dashboard bundle or deploy the new private dependencies and lock together. Composer consumers need league/html-to-markdown 5.2.8 or newer within 5.x. Review previously omitted Atomik blocks in selected areas before enabling the release. Resource Content remains off by default.
-
-When moving from 0.5.2 or 0.6.0–0.6.3 to 0.6.4, resume the scheduled export or incremental worker after the package update. An unchanged export can remain available while the worker catches up. The reader checks guest access, reconstructs the previous fingerprint with current content and settings, and requires a fresh conversion to match the stored bytes. The 0.6.3 bridge recognizes the released Dashboard and operator dependency hashes. A custom lock change can require regeneration of every document. Changed or unverifiable exports stay unavailable until refreshed. For incremental delivery, allow a full scan and drain the queue. For scheduled delivery, run a full export. Check a public document and its index as a guest before and after the refresh.
-
-When upgrading from 0.5.0 in incremental mode, keep the incremental worker running. Verify both lists and an updated page as a guest before retiring any separate full export job used only for the text index. Scheduled full exports still need their own job.
-
-When upgrading from a version before 0.5.0, review the [new block support](configuration.md#unsupported-blocks). Existing configurations without a saved block policy remain strict, but pages previously withheld because of unsupported blocks may now qualify. Pause publishing if you need to review those pages first. Refresh background exports and the text index before resuming.
-
+[Review the lifecycle and version notes](upgrading.md).
 
 ### Upgrade an existing site
 
-1. Record your publishing choices and guest URLs. Stop scheduled jobs and workers. Back up the package, configuration, database and private exports together.
-2. Keep the installation layout you already use. Replace the package directory with the matching verified bundle. For an operator installation, update the private dependencies and any dedicated verifier script too.
-3. Use Concrete’s package update when offered, or run `php concrete/bin/concrete c5:package:update editorial_markdown` from the web root. An update preserves settings and page selections. Avoid uninstalling to upgrade.
-4. Clear Concrete’s cache, reopen Dashboard and verify the saved mode. In direct mode, test the links immediately. For stored profiles, [regenerate enabled exports](configuration.md#choosing-a-delivery-mode) and resume the appropriate tasks.
-5. Check published and excluded pages while signed out. Confirm that shared caches respect the export policy. For rollback, restore the matching backup together and account for edits made since the backup.
+[Back up, upgrade and verify](upgrading.md#upgrade-an-existing-site).
 
 ### Pause or uninstall
 
-To pause all formats, clear **Publish the selected formats** and save. This preserves your choices. Private configurations can set `editorial_markdown::pilot.enabled` to false.
-
-**Before uninstalling**, record any explicit **Include** and **Exclude** selections. Uninstallation removes the package's database settings, its Markdown selection attribute and the saved page choices. After reinstalling, restore those choices before enabling exports. In site-wide mode, previously excluded public pages can otherwise appear in Markdown and the index again if they qualify for the sitemap.
-
-Concrete 9.5.5 and 9.5.7 build a deletion query in `DatabaseLoader::clearNamespace()` without executing it. After the native uninstall, the package removes any remaining rows matching its exact namespace and the `pilot` and `delivery` groups. It leaves operator-managed private exports and dependencies on disk. Verify the export addresses are closed before removing private export files. The current implementation uses explicit addresses and controlled delivery. Content negotiation and direct delivery from the web server are outside this version.
-
-Run `php concrete/bin/concrete c5:package:uninstall editorial_markdown` only after recording the selections. Stop scheduled tasks first.
+[Pause publishing or remove the package](upgrading.md#pause-or-uninstall).
 
 ## Incremental queue
 
@@ -105,9 +91,7 @@ Stop workers and back up the database, private store and installed package befor
 
 A versioned table comment identifies the package schema. A conflicting name stops migration or removal before any queue DDL runs. Investigate the existing table and restore from backup if needed. Never relabel an unrelated table. MariaDB DDL commits implicitly. After an interrupted migration, correct the cause and retry the package update. Existing owned tables, jobs and checkpoints survive a repeated migration.
 
-For an isolated installation, select **Incremental export** in [Dashboard settings](configuration.md#choosing-a-delivery-mode). This enables event capture and switches the public reader together. Before saving, prepare the scheduled tasks and the chosen verifier. After saving, run the worker until the scan wraps, verify the queue and check the enabled formats as a guest. Documents can return 404 during preparation. To stage the queue before changing the reader, follow the separate operator steps below.
-
-For a standard site choose **Update changed pages only** under [Content updates](configuration.md#choosing-a-delivery-mode). Saving enables the worker configuration and document reader together. Provision the verifier and schedule before enabling this mode.
+For a standard site choose **Update changed pages only** under [Content updates](delivery-modes.md). Saving enables the worker configuration and document reader together. Provision the verifier and schedule before enabling this mode.
 
 For a staged operator migration, first enable `incremental` in the private `pilot` settings while keeping the stored reader. Review the [configuration example](../examples/configure.php) before running it because it replaces the saved profile. Run the following command as an anonymous CLI process.
 
@@ -137,7 +121,7 @@ Switch back before stopping the worker. If you also change pilot settings, rebui
 
 ### Optional paginated discovery
 
-This operator interface adds browsing and full-text search to incremental delivery. It is separate from the [on-demand page list](configuration.md#direct-discovery) and disabled by default. Test it on a single isolated site with Pretty URLs, a canonical origin, incremental document delivery and an up-to-date native Concrete search index. Use a dedicated, unoccupied URL prefix. Confirm that neither the prefix nor its children collide with files, pages, proxy rules or routes. Use a request rate limit at the proxy and disable caching for these endpoints before any public trial.
+This operator interface adds browsing and full-text search to incremental delivery. It is separate from the [on-demand page list](discovery.md#direct-discovery) and disabled by default. Test it on a single isolated site with Pretty URLs, a canonical origin, incremental document delivery and an up-to-date native Concrete search index. Use a dedicated, unoccupied URL prefix. Confirm that neither the prefix nor its children collide with files, pages, proxy rules or routes. Use a request rate limit at the proxy and disable caching for these endpoints before any public trial.
 
 The web PHP runtime needs Sodium. The default CLI verifier requires process creation and a compatible PHP CLI at `PHP_BINDIR/php`. The [optional private FPM verifier](#private-fpm-verifier) uses a local Unix socket. Both runtimes must see the same application, default site, permissions, configuration and private storage. Use a random site-local 32-byte key encoded as 64 lowercase hex characters. Supply it through the deployment secret store. Keep the key out of source control. Configure the application in `application/config/editorial_markdown_discovery.php` on the test site.
 
@@ -192,3 +176,5 @@ For constant traffic try `pm = static` and remove `pm.process_idle_timeout`. Siz
 
 4. Update the private script together with the package on every upgrade. Refresh both runtimes and configuration caches. Verify browse, search, withdrawal and restoration with a known test page. Stop the guest pool in isolation and confirm a normally public incremental document returns an empty 404 and a nonempty listing gives 503. Restart it and repeat. Unknown verifier names and failed verification stop delivery. There is no automatic transport fallback.
 5. To roll back, first confirm the CLI prerequisites, switch to `'verifier' => 'cli'`, refresh configuration and check both endpoints before retiring the extra pool.
+
+[Documentation by task](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/docs)
