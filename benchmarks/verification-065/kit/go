@@ -1,0 +1,45 @@
+set -eu
+cd /tmp/b/site/public
+mode=$1
+n=$2
+caseid=$3
+w=$4
+c=$5
+shift 5
+cli() { php concrete/bin/concrete --no-interaction --no-ansi "$@"; }
+if [[ "$mode" == seed ]]; then
+    cli c5:exec /suite/config.php seed "$n"
+    exit
+fi
+cli c5:exec /suite/config.php "$mode" "$n"
+if [[ $mode == scheduled ]]; then cli task:export-editorial-markdown --rebuild; fi
+if [[ $mode == cli && $caseid != *reuse* ]]; then
+    for ((i = 0; i < (n + 49) / 50 + 1; i++)); do cli task:export-editorial-markdown --incremental; done
+fi
+export PHP_INI_SCAN_DIR=:/tmp/b/ini
+stop() {
+    if [[ -n ${web:-} ]]; then
+        kill -- "-$web" 2>/dev/null || true
+        wait "$web" || true
+        web=
+    fi
+    if [[ -n ${pool:-} ]]; then
+        kill "$pool" 2>/dev/null || true
+        wait "$pool" || true
+        pool=
+    fi
+}
+trap stop EXIT
+for path; do
+    if [[ $mode == fpm ]]; then
+        php-fpm -F -y /suite/fpm.conf >>/tmp/b/fpmlog 2>&1 &
+        pool=$!
+    fi
+    setsid env PHP_CLI_SERVER_WORKERS=2 php -S 127.0.0.1:8901 -t "$PWD" /suite/router.php >>/tmp/b/web 2>&1 &
+    web=$!
+    sleep .4
+    kill -0 "$web"
+    if [[ $mode == fpm ]]; then kill -0 "$pool"; fi
+    env -u PHP_INI_SCAN_DIR php /suite/driver.php "$caseid-$n-$mode" "$path" "$w" "$c"
+    stop
+done

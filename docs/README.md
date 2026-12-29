@@ -18,6 +18,7 @@
 
 - [Installation](installation.md) — choose a manual bundle, configure workers and verify guest access.
 - [Configuration](configuration.md) — select private paths, adapters, metadata and proxy limits.
+- [Guest verification on 0.6.5](verification-cost.md) — compare CLI and dedicated PHP-FPM for incremental delivery.
 - [Performance](performance.md#html-and-markdown-on-064) — compare signed-out delivery on an isolated fixture.
 
 ## Contributors

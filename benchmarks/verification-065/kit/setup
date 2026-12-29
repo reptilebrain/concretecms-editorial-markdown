@@ -1,0 +1,31 @@
+set -euo pipefail
+suite=/suite
+test_dir=/tmp/b
+mkdir -m700 "$test_dir"
+cp -R /app "$test_dir/site"
+webroot="$test_dir/site/public"
+mv "$webroot/application/config" "$test_dir/original-config"
+echo "<?php" >"$webroot/application/bootstrap/app.php"
+export MARKDOWN_TEST_DIR="$test_dir" MARKDOWN_BUNDLE=/dashboard-bundle MARKDOWN_VERSION=0.6.5
+mkdir -p "$webroot/application/config/doctrine/proxies" "$webroot/application/config/generated_overrides"
+db_port=127.0.0.1:3306
+db_password=$MARIADB_PASSWORD
+http_port=8901
+origin="http://127.0.0.1:$http_port"
+export EDITORIAL_MARKDOWN_WARM_ORIGIN="$origin"
+php -r 'require "/app/vendor/autoload.php";echo Composer\InstalledVersions::getReference("concrete5/core"),PHP_EOL;'
+# Shared by the release ZIP runner and isolated compatibility images.
+cd "$webroot"
+concrete() { php concrete/bin/concrete --no-interaction --no-ansi "$@"; }
+admin_password=$(openssl rand -hex 16)
+concrete c5:install --db-server="$db_port" --db-username=markdown_ci --db-password="$db_password" \
+    --db-database=markdown_ci --site='Markdown integration test' --canonical-url="$origin/" \
+    --starting-point=atomik_blank --admin-email=admin@example.test --admin-password="$admin_password" \
+    --site-locale=en_US --timezone=UTC --disable-marketplace-connect
+cp -R /dashboard-bundle/editorial_markdown packages/
+concrete c5:package:install editorial_markdown
+mkdir /tmp/b/store /tmp/b/ini
+echo "<?php return ['prefix'=>'/markdown','key'=>'$(openssl rand -hex 32)','verifier'=>'fpm','socket'=>'/tmp/b/guest.sock','script'=>'/suite/verify-catalog.php'];" >application/config/editorial_markdown_discovery.php
+echo 'auto_prepend_file=/suite/log.php' >/tmp/b/ini/trace.ini
+php -v
+cat /sys/fs/cgroup/cpu.max

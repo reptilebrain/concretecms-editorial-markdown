@@ -1,0 +1,8 @@
+set -eu
+cd /tmp/b
+sed 's/php-fpm -F/php-fpm -d opcache.enable=0 -F/' /suite/go > pool-off
+for mode in cli fpm; do
+    bash /suite/go "$mode" 1000 controlreuse 10 2 station-1.md
+    bash /suite/go "$mode" 1000 controlreuse 0 0 station-1.md station-1.md station-1.md station-1.md
+done
+bash /tmp/b/pool-off fpm 1000 off 10 2 station-1.md
