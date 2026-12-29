@@ -42,6 +42,8 @@ mkdir -p "$webroot/packages" "$test_dir/exports"
 previous=0.2.0
 if [[ -n ${MARKDOWN_DEPENDENCIES:-} ]]; then
   previous=0.2.1
+elif [[ "$bundle" == "$root" ]]; then
+  export MARKDOWN_DEPENDENCIES="$root/runtime"
 fi
 bash "$root/scripts/extract-upgrade.sh" "$previous" "$webroot/packages"
 
