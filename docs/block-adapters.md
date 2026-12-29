@@ -15,3 +15,5 @@ public function convert(Block $block, EditorialHtml $html): string
 Import `Concrete\Core\Block\Block` and `Concrete\Package\EditorialMarkdown\Src\EditorialHtml`. Return deterministic editorial HTML. Use `imageFigure()` for managed images. Recheck permissions for referenced objects. Throw when eligibility is uncertain. Returning an empty string simply skips content.
 
 Test approved and withdrawn content, embedded links, missing files, changed metadata and repeated builds. Register additional code inputs in `index_snapshot_files`. Leave snapshots disabled when the input depends on an external service or untracked state.
+
+[Documentation by task](https://github.com/reptilebrain/concretecms-editorial-markdown/tree/main/docs)
