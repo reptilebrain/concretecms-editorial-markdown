@@ -6,7 +6,7 @@ namespace Concrete\Package\EditorialMarkdown\Src;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2 and 0.6.3 exports while the normal worker catches up.
+// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2, 0.6.3 and 0.6.4 exports while the normal worker catches up.
 final class PreviousExport
 {
     private const CURRENT_HTML = '38b2b24c724a955a205c4c79be2859232649eb03055f1d147cb89f24e75584df';
@@ -33,6 +33,19 @@ final class PreviousExport
         if ($stockHtml && $adapters['html'] !== self::CURRENT_STATIC) {
             return false;
         }
+        // Only the converter lock changed since 0.6.4. Keep every live source input.
+        $lock064 = match ($inputs[6]) {
+            '17fe6349fe1b1905af3bb22e0d40950caec4eff17c3044a16d2993f0b8bf0e78' => '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf',
+            'fc2a1866fa348a9d4c24bfcce67d6adf754e1f7059074e191f0411c322a3c5d4' => '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd',
+            default => null,
+        };
+        if ($lock064 !== null) {
+            $previous = $inputs;
+            $previous[6] = $lock064;
+            if (hash('sha256', serialize($previous)) === $fingerprint) {
+                return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
+            }
+        }
         // Compare with the released renderer only when the current payload still matches.
         $inputs[4] = self::HTML_063;
         $inputs[3] = self::SOURCE_063;
@@ -41,7 +54,7 @@ final class PreviousExport
         }
         // Only the released operator lock and Dashboard metadata can cross this dependency update.
         // Re-render with the current converter before accepting any old bytes.
-        $priorLock = match ($inputs[6]) {
+        $priorLock = match ($lock064 ?? $inputs[6]) {
             '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf' => 'cbf73672c3e2604774b199553ca29a58b7b032a8dd693e298b709fb14a28f7ac',
             '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd' => 'ba0b5463d2c7919ca97e6e66f47b114fab765c48b7fcc7797682481129aac9d2',
             default => null,
