@@ -23,9 +23,9 @@ Editorial Markdown gives public Concrete CMS pages a Markdown version. A visitor
 
 Use any combination. If Markdown pages are off, the lists link to HTML. The package leaves your existing `llms.txt` alone. You can [select pages individually](docs/configuration.md#page-selection) or use Concrete’s sitemap rules.
 
-With **Update changed pages only**, you can also offer an experimental [section index](docs/configuration.md#experimental-tree-index). Open `/llms-index.txt?tree=@` with the default index path and Pretty URLs. Follow **Explore** to browse a section, even when its landing page has no article of its own. For example, a public Blog section can lead to guest-visible posts without creating an empty `/blog.md`.
+Enable Markdown pages, the website content index and **Update changed pages only** to offer an experimental [section index](docs/configuration.md#experimental-tree-index). After a complete scan, open **Your links → Browse by section** as a guest. With Pretty URLs and the default index path, the address is `/llms-index.txt?tree=@`. Follow **Explore** to browse a section, even when its landing page has no article of its own. For example, a public Blog section can lead to guest-visible posts without creating an empty `/blog.md`.
 
-Each group contains up to 50 candidates. Guest checks can shorten the list. Follow **Next pages** even if a group is empty. The regular `/llms-index.txt` still lists the whole site. For larger sites, review [rate limiting for public lists](docs/configuration.md#rate-limiting-public-lists).
+Each group contains up to 50 candidates. Guest checks can shorten the list. Follow **Next pages** even if a group is empty. The regular `/llms-index.txt` still lists all eligible public pages. For larger sites, review [rate limiting for public lists](docs/configuration.md#rate-limiting-public-lists).
 
 <details>
 <summary>View publishing options in the Concrete CMS Dashboard</summary>

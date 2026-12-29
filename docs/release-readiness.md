@@ -2,9 +2,9 @@
 
 ## 0.6.4
 
-The [compatibility matrix](../tests/compatibility.txt) passed on Concrete CMS 9.5.5 through 9.5.8, including upgrades from 0.6.3 using the new operator dependencies. A separate Dashboard upgrade on 9.5.8 exercised the change from converter 5.2.7 to 5.2.8 with the same server processes.
+The [compatibility matrix](https://github.com/reptilebrain/concretecms-editorial-markdown/blob/v0.6.4/tests/compatibility.txt) passed on Concrete CMS 9.5.5 through 9.5.8, including upgrades from 0.6.3 using the new operator dependencies. A separate Dashboard upgrade on 9.5.8 exercised the change from converter 5.2.7 to 5.2.8 with the same server processes.
 
-On Atomik Full 9.5.8 with Resource Content enabled, both delivery modes returned identical Markdown for 21 of 24 pages. The blog landing page, document library and search page returned empty 404 responses. All 19 indexed documents were reachable through the incremental tree. The checks covered file access revocation and restoration, area selection, missing content warnings and navigation through the blog section.
+On Atomik Full 9.5.8 with Resource Content enabled, direct and incremental delivery returned identical Markdown for 21 of 24 pages. The blog landing page, document library and search page returned empty 404 responses. All 19 indexed documents were reachable through the incremental tree. The checks covered file access revocation and restoration, area selection, missing content warnings and navigation through the blog section.
 
 ## 0.6.3
 
