@@ -13,7 +13,7 @@ print(candidate['local_image_config_ids']['app'], candidate['core_revision'])
 PY
   )
   docker run --pull=never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-    -v "$bundle/editorial_markdown:/check/editorial_markdown:ro" -v "$bundle/dependencies:/check/dependencies:ro" -v "$root/tests:/check/tests:ro" \
+    -v "$bundle/editorial_markdown:/check/editorial_markdown:ro" -v "$bundle/dependencies:/check/runtime:ro" -v "$root/tests:/check/tests:ro" \
     --entrypoint php "$app" -r '
     $config = file_get_contents("/app/public/concrete/config/concrete.php");
     $expected = $argv[1] === "9.5.6" && $argv[2] === "68e0ace9665a94d3b321fcbdc7db6cb4f3943570"
@@ -24,6 +24,6 @@ PY
     printf("Core %s %s reports %s\n", $argv[1], $argv[2], $match[1]);
     ' "$version" "$revision"
   docker run --pull=never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-    -v "$bundle/editorial_markdown:/check/editorial_markdown:ro" -v "$bundle/dependencies:/check/dependencies:ro" -v "$root/tests:/check/tests:ro" \
+    -v "$bundle/editorial_markdown:/check/editorial_markdown:ro" -v "$bundle/dependencies:/check/runtime:ro" -v "$root/tests:/check/tests:ro" \
     --entrypoint php "$app" /check/tests/editorial-output.php /app/vendor/autoload.php
 done

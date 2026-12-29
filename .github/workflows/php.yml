@@ -34,7 +34,7 @@ jobs:
       - name: Check PHP syntax
         run: find editorial_markdown examples tests -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -l
       - name: Install locked dependencies
-        run: composer install --working-dir=dependencies --prefer-dist --no-interaction --no-plugins --no-scripts
+        run: composer install --working-dir=runtime --prefer-dist --no-interaction --no-plugins --no-scripts
       - name: Run editorial output regressions
         run: php tests/editorial-output.php
 

@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 receipt=tests/compatibility.txt
-inputs=(editorial_markdown dependencies composer.json examples scripts tests/integration tests/editorial-output.php tests/fixtures)
+inputs=(editorial_markdown runtime composer.json examples scripts tests/integration tests/editorial-output.php tests/fixtures)
 digest() { git ls-tree -r HEAD -- "${inputs[@]}" | sha256sum | cut -d' ' -f1; }
 fingerprint=$(digest)
 verify() {
