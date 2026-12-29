@@ -15,6 +15,9 @@ unzip -q "$zip" 'editorial_markdown/*' -d dash
 chmod -R a+rX dash kit
 export MARIADB_PASSWORD
 MARIADB_PASSWORD=$(openssl rand -hex 20)
+# Only remove containers created by this invocation, even if startup fails.
+app=
+db=
 cleanup() {
     if [[ -n ${app:-} ]]; then docker rm -fv "$app" >/dev/null || true; fi
     if [[ -n ${db:-} ]]; then docker rm -fv "$db" >/dev/null || true; fi
