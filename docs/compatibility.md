@@ -16,13 +16,13 @@ The pinned 9.5.6 distribution reports **9.5.5** internally. The receipt identifi
 - All methods need a canonical origin for the default site at the domain root and a readable converter. The Dashboard ZIP bundles it.
 - Individual on-demand pages can use PATH_INFO without Pretty URLs. On-demand lists need PHP Sodium and a cursor key initialized by saving. See [addresses](discovery.md#direct-discovery).
 - Stored methods require Pretty URLs, shared writable private storage outside the web root and a scheduler. Incremental delivery also needs an independent guest verifier via PHP CLI or a dedicated PHP-FPM pool. Section browsing needs Sodium, a catalogue key and the default index path. See [delivery modes](delivery-modes.md).
-- Private Composer consumers need `league/html-to-markdown` ^5.2.8. The 0.6.4 bundles use 5.2.8.
+- The [current Composer manifest](../composer.json) requires `league/html-to-markdown` `^5.2.10`. The 0.6.4 manifest allowed `^5.2.8`.
 
 ## Converter advisory
 
-The 0.6.4 Dashboard and operator ZIPs bundle 5.2.8. The [upstream advisory](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr) covers that version. Some Markdown renderers can interpret code or link text as active content. The upstream fix starts at 5.2.9. Treat rendered output as untrusted and sanitize HTML after rendering. Review custom converters too.
+The 0.6.4 Dashboard and operator ZIPs bundle 5.2.8. The [upstream advisory](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr) covers that version. Some Markdown renderers can interpret code or link text as active content. The [5.2.10 security fixes](https://github.com/thephpleague/html-to-markdown/blob/5.2.10/CHANGELOG.md) address cases left open in 5.2.9. Treat rendered output as untrusted and sanitize HTML after rendering. Review custom converters too.
 
-Use the 0.6.4 walkthrough on an isolated test site. For deployment, check the [dependency follow-up](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/32) and verify your actual locked version. A matching checksum verifies the download. Check dependency advisories separately.
+Use the 0.6.4 walkthrough on an isolated test site. The [source update](https://github.com/reptilebrain/concretecms-editorial-markdown/pull/33) leaves published ZIPs unchanged. For a bundled installation, check that the release includes 5.2.10 or later before deployment. For a private Composer installation, run `composer show --locked league/html-to-markdown` and `composer audit --locked` in the consumer directory.
 
 ## Refreshing this matrix
 

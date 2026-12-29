@@ -14,7 +14,7 @@ Read the [version notes](#version-notes) first, especially when enabling new con
 
 ## Version notes
 
-Upgrade the converter alongside the package. Replace the entire Dashboard bundle or deploy the new private dependencies and lock together. Composer consumers need league/html-to-markdown 5.2.8 or newer within 5.x. Review previously omitted Atomik blocks in selected areas before enabling the release. Resource Content remains off by default.
+Upgrade the converter alongside the package. Replace the entire Dashboard bundle or deploy the new private dependencies and lock together. For private Composer installations, check the [converter version and advisory](compatibility.md#converter-advisory) before deploying the lock file. Review previously omitted Atomik blocks in selected areas before enabling the release. Resource Content remains off by default.
 
 When moving from 0.5.2 or 0.6.0–0.6.3 to 0.6.4, resume the scheduled export or incremental worker after the package update. An unchanged export can remain available while the worker catches up. The reader checks guest access, reconstructs the previous fingerprint with current content and settings, and requires a fresh conversion to match the stored bytes. The 0.6.3 bridge recognizes the released Dashboard and operator dependency hashes. A custom lock change can require regeneration of every document. Changed or unverifiable exports stay unavailable until refreshed. For incremental delivery, allow a full scan and drain the queue. For scheduled delivery, run a full export. Check a public document and its index as a guest before and after the refresh.
 
