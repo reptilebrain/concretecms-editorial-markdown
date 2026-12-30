@@ -27,7 +27,7 @@ install_tree_runtime() {
     php -r 'require $argv[1]; exit(Composer\InstalledVersions::getPrettyVersion("league/html-to-markdown") === $argv[2] ? 0 : 1);' \
         "$deps/vendor/autoload.php" "$2"
 }
-install_tree_runtime /previous/recent/dependencies 5.2.8
+install_tree_runtime /previous/recent/dependencies 5.2.10
 fixture tree-before
 concrete task:export-editorial-markdown
 test -s "$test_dir/tree-store/active"
@@ -37,7 +37,7 @@ fetch -f "$origin/phone.md" > "$test_dir/phone"
 grep -Fq 'Telephone service.' "$test_dir/phone"
 grep -Fq '[Call](tel:+468123)' "$test_dir/phone"
 fetch -f "$origin/code-sample.md" > "$test_dir/old-code"
-grep -Fq 'Text ~pair `~<sample>`' "$test_dir/old-code"
+grep -Fq 'Path \\`<sample>`' "$test_dir/old-code"
 grep -Fq "$origin/code-sample.md" "$test_dir/previous-index"
 inline_fixture() {
     concrete c5:exec "$suite/inline.php" "$1" | tee "$test_dir/inline.log"
@@ -45,18 +45,18 @@ inline_fixture() {
 }
 inline_fixture prepare
 inline_fixture old
-echo 'Verified 0.6.4 inline links with approved files.'
+echo 'Verified 0.6.5 inline links with approved files.'
 fixture tree-record
 test -s "$test_dir/tree-state.prior"
 cp "$test_dir/optics" "$test_dir/old-optics"
 test -s "$test_dir/tree-state"
 mv packages/editorial_markdown "$test_dir/tree-old"
 # Stage the new release at upgrade time. Moving the original fixture back can
-# preserve the same whole-second mtime as 0.6.4 and leave its bytecode in OPcache.
+# preserve the same whole-second mtime as 0.6.5 and leave its bytecode in OPcache.
 cp -R "$test_dir/tree-current" packages/editorial_markdown
 test "$(stat -c %Y packages/editorial_markdown/src/ExportReader.php)" -gt \
     "$(stat -c %Y "$test_dir/tree-old/src/ExportReader.php")"
-test "$MARKDOWN_VERSION" != 0.6.4
+test "$MARKDOWN_VERSION" != 0.6.5
 mv "$test_dir/tree-dependencies" "$test_dir/old-dependencies"
 install_tree_runtime "$bundle/dependencies" 5.2.11
 concrete c5:package:update editorial_markdown
@@ -104,9 +104,9 @@ done
 fetch -f "$origin/phone.md" | grep -Fq '[Call](tel:+468123)'
 fetch -f -D "$test_dir/code.headers" "$origin/code-sample.md" > "$test_dir/new-code"
 grep -Eiq '^Cache-Control:.*no-store' "$test_dir/code.headers"
-grep -Fq 'Text ~pair <code>&#126;&#60;sample&#62;</code>' "$test_dir/new-code"
+grep -Fq 'Path \\<code>&#60;sample&#62;</code>' "$test_dir/new-code"
 grep -Fq "$origin/code-sample.md" "$test_dir/previous-index"
-echo 'Verified converter 5.2.8 to 5.2.11, changed code withheld and regenerated.'
+echo 'Verified converter 5.2.10 to 5.2.11, changed code withheld and regenerated.'
 echo 'Verified unchanged phone link across upgrade.'
 echo 'Verified updated fingerprint and unchanged Markdown after reconciliation.'
 test "$(cat llms.txt)" = 'Existing publisher'
@@ -145,6 +145,7 @@ tree_test() {
         test "$(fetch -o /dev/null -w '%{http_code}' "$origin/llms-index.txt?tree=$invalid")" = 400
     done
     test "$(fetch -H 'Authorization: Test' -o /dev/null -w '%{http_code}' "$encoded")" = 404
+    echo 'Verified literal and encoded tree roots, HEAD and invalid queries.'
     fetch -f -D "$out.headers" "$section" > "$out"
     if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     grep -Fq "](<$root>) > [Optics](<$section>)" "$out"

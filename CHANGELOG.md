@@ -2,11 +2,15 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.6 - Unreleased
 
 ### Security
 
 - Require league/html-to-markdown 5.2.11 or later in the 5.x series for [GHSA-pgg8-xfc5-wqqr](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr). Refresh stored exports after upgrading.
+
+### Fixed
+
+- Accept `tree=%40` as the encoded index root. Published links still use `tree=@`. Both forms share the same cursor scope and guest checks.
 
 ## 0.6.5 - 2026-12-29
 

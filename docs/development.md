@@ -22,7 +22,7 @@ Start with the newest supported Concrete CMS version (currently 9.5.8). Run the 
 - If a change relies on Concrete internals that may differ between versions, consider checking the oldest supported version early.
 - Run lab jobs sequentially until parallel execution has been validated.
 
-The 0.6.5 matrix installs the old operator dependencies from the 0.6.4 fixture only inside the isolated test environment. An offline run needs cached distribution archives for both 5.2.8 and 5.2.10. For the current source checkout, cache 5.2.8 and 5.2.11 instead. The old dependency is for upgrade testing only.
+The 0.6.5 matrix installs the old operator dependencies from the 0.6.4 fixture only inside the isolated test environment. An offline run needs cached distribution archives for both 5.2.8 and 5.2.10. For the current source checkout, cache 5.2.10 for the isolated 0.6.5 fixture and 5.2.11 for the candidate. The old dependency is for upgrade testing only.
 
 Before creating a release draft, run the [full compatibility matrix](#required-compatibility-matrix) against the committed release inputs. Only the full run can update `tests/compatibility.txt`. Existing pull request checks still apply.
 
