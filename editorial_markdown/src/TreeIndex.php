@@ -50,8 +50,8 @@ final class TreeIndex
             return Catalog::response($request, 404, '');
         }
         $parts = explode('&cursor=', substr($query, 5), 2);
-        $branch = $parts[0];
-        if (strlen($branch) > 512 || !preg_match(self::BRANCH, $branch)) {
+        $branch = self::requestedBranch($parts[0]);
+        if ($branch === null) {
             return Catalog::response($request, 400);
         }
         $secret = $settings['catalog_key'] ?? '';
@@ -147,6 +147,15 @@ final class TreeIndex
             $response->headers->set('Link', '<' . $next . '>; rel="next"');
         }
         return $response;
+    }
+
+    private static function requestedBranch(string $value): ?string
+    {
+        // Normalize only the root marker. Section paths and cursors stay literal.
+        if ($value === '%40') {
+            return '@';
+        }
+        return strlen($value) <= 512 && preg_match(self::BRANCH, $value) ? $value : null;
     }
 
     private static function trail(int $parent, int $home): array
