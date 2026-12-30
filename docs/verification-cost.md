@@ -121,7 +121,7 @@ A separate 1,000-document control at one CPU repeated the document read after fi
 
 Keep the default unchanged until deployment constraints and cold traffic have been assessed. Do not cache authorization results across requests, trust an earlier export or serve stale content on failure. Before any optimization, test immediate page, area, block and file revocation, withdrawal, exclusion, moves, version and generation changes during validation, verifier failure, empty denials, GET/HEAD parity and cache headers. Recheck query counts and output identity. These timing runs exercise successful reads only.
 
-[Issue #15](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/15) concerns the interval between publication and export. Faster validation cannot make an unavailable export current. Keep publication timing tests separate. [Issue #30](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/30) tracks the missing documentation landing page in manual archives. Keep the replay kit outside those release bundles.
+[Issue #15](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/15) concerns the interval between publication and export. Faster validation cannot make an unavailable export current. See the [separate publication timing experiments](publication-timing.md). [Issue #30](https://github.com/reptilebrain/concretecms-editorial-markdown/issues/30) tracks the missing documentation landing page in manual archives. Keep the replay kit outside those release bundles.
 
 ## Measurement boundaries
 
