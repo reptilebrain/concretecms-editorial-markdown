@@ -844,6 +844,13 @@ namespace {
     TreeRoutingConfig::$pretty = true;
     $expectedRoot = extension_loaded('sodium') ? $treeUrl : null;
     assertEditorialOutput(TreeIndex::rootUrl('https://example.test', $treeSettings) === $expectedRoot, 'Tree discovery requires no JSON listing.');
+    $requested = new ReflectionMethod(TreeIndex::class, 'requestedBranch');
+    foreach (['@' => '@', '%40' => '@', 'one/two' => 'one/two'] as $value => $expected) {
+        assertEditorialOutput($requested->invoke(null, $value) === $expected, 'Incorrect tree branch.');
+    }
+    foreach (['', '%4', '%2540', '%40/', '%40&tree=@', '%40&extra=1', 'one%2Ftwo', '%40%00', str_repeat('a', 513)] as $invalid) {
+        assertEditorialOutput($requested->invoke(null, $invalid) === null, 'Invalid tree branch accepted.');
+    }
     $branch = new ReflectionMethod(TreeIndex::class, 'branch');
     foreach (['/' => '@', '/one/two' => 'one/two', '/one//two' => null, '/one/../two' => null,
         '/a/b/c/d/e/f/g/h' => 'a/b/c/d/e/f/g/h', '/a/b/c/d/e/f/g/h/i' => null] as $path => $expected) {
@@ -852,12 +859,14 @@ namespace {
     if (extension_loaded('sodium')) {
         $resume = new ReflectionMethod(TreeIndex::class, 'resume');
         $key = random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
-        $cursor = static function (int $expiry) use ($key): string {
+        $cursor = static function (int $expiry, string $scope = 'branch') use ($key): string {
             $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-            $payload = json_encode(['branch', $expiry, 51], JSON_THROW_ON_ERROR);
+            $payload = json_encode([$scope, $expiry, 51], JSON_THROW_ON_ERROR);
             return sodium_bin2base64($nonce . sodium_crypto_secretbox($payload, $nonce, $key), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
         };
         $valid = $cursor(time() + 60);
+        $rootCursor = $cursor(time() + 60, '@');
+        assertEditorialOutput($resume->invoke(null, $rootCursor, $requested->invoke(null, '%40'), $key) === 51, 'Lost encoded root position.');
         assertEditorialOutput($resume->invoke(null, $valid, 'branch', $key) === 51, 'Lost tree position.');
         assertEditorialOutput($resume->invoke(null, $valid, 'other', $key) === null, 'Cross-branch cursor accepted.');
         foreach (['', 'broken', $cursor(time() - 1), $valid . '&tree=@'] as $invalid) {

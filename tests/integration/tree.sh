@@ -123,6 +123,7 @@ test -f "$test_dir/tree-state.ready"
 
 tree_test() {
     local root="$origin/llms-index.txt?tree=@" section="$origin/llms-index.txt?tree=optics"
+    local encoded="$origin/llms-index.txt?tree=%40" invalid url
     local leaf="$origin/optics/lens-51.md" out="$test_dir/tree-response" next
     fetch -f -D "$out.headers" "$discovery" > "$out"
     grep -iq '^Cache-Control: .*no-store' "$out.headers"
@@ -133,6 +134,17 @@ tree_test() {
     fetch -f "$root" > "$out"
     grep -Fq "[Complete index](<$origin/llms-index.txt>)" "$out"
     grep -Fq "[Explore](<$section>) — Compare lenses." "$out"
+    fetch -f -D "$out.headers" "$encoded" > "$out.encoded"
+    grep -iq '^Cache-Control: .*no-store' "$out.headers"
+    cmp "$out" "$out.encoded"
+    for url in "$root" "$encoded"; do
+        test "$(fetch -I -D "$out.headers" -o /dev/null -w '%{http_code}' "$url")" = 200
+        grep -iq '^Cache-Control: .*no-store' "$out.headers"
+    done
+    for invalid in '' '%2540' '%4' '%40&tree=@' '%40&extra=1' '%40&cursor=broken'; do
+        test "$(fetch -o /dev/null -w '%{http_code}' "$origin/llms-index.txt?tree=$invalid")" = 400
+    done
+    test "$(fetch -H 'Authorization: Test' -o /dev/null -w '%{http_code}' "$encoded")" = 404
     fetch -f -D "$out.headers" "$section" > "$out"
     if grep -Fq "(<$origin/llms-index.txt>)" "$out"; then exit 1; fi
     grep -Fq "](<$root>) > [Optics](<$section>)" "$out"
@@ -152,6 +164,7 @@ tree_test() {
     if grep -Fq 'internal note' "$out"; then exit 1; fi
     echo 'Verified static table, entity, comment and phone link.'
     test "$(fetch -o /dev/null -w '%{http_code}' "$root&cursor=${next##*&cursor=}")" = 400
+    test "$(fetch -o /dev/null -w '%{http_code}' "$encoded&cursor=${next##*&cursor=}")" = 400
     test "$(fetch -o /dev/null -w '%{http_code}' "$section&tree=@")" = 400
     test "$(fetch -H 'Authorization: Test' -o /dev/null -w '%{http_code}' "$section")" = 404
 
@@ -168,6 +181,8 @@ tree_test() {
 
     fixture tree-deny-parent
     fetch -f "$root" > "$out"
+    fetch -f "$encoded" > "$out.encoded"
+    cmp "$out" "$out.encoded"
     if grep -Eiq 'optics|Compare lenses' "$out"; then exit 1; fi
     test "$(fetch -o "$out" -w '%{http_code}' "$next")" = 404
     test ! -s "$out"
