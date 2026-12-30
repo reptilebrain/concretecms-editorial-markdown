@@ -14,7 +14,9 @@ Read the [version notes](#version-notes) first, especially when enabling new con
 
 ## Security update from 0.6.4 to 0.6.5
 
-Replace the entire runtime along with the package. Verify version 5.2.10 in the bundled converter or run `composer show --locked league/html-to-markdown` and `composer audit --locked` in your private consumer. Ensure PHP workers see the replacement files. Refresh all stored exports, including scheduled snapshots. An unchanged document from a recognized 0.6.4 bundle can remain readable if current guest checks and a fresh conversion agree with the stored export. A document whose code or link text changes can return 404 and leave the index until regenerated. Recheck both the document and its listing after the refresh.
+The published 0.6.5 bundles include 5.2.10, which only partially addresses the advisory. The source update requires 5.2.11 or later in the 5.x series. Check the actual converter version before deploying.
+
+Replace the entire runtime along with the package. Verify the bundled converter or run `composer show --locked league/html-to-markdown` and `composer audit --locked` in your private consumer. Ensure PHP workers see the replacement files. Refresh all stored exports, including scheduled snapshots. An unchanged document from a recognized 0.6.4 bundle can remain readable if current guest checks and a fresh conversion agree with the stored export. A document whose code or link text changes can return 404 and leave the index until regenerated. Recheck both the document and its listing after the refresh.
 
 ## Version notes
 
