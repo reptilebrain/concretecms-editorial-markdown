@@ -58,7 +58,7 @@ test "$(stat -c %Y packages/editorial_markdown/src/ExportReader.php)" -gt \
     "$(stat -c %Y "$test_dir/tree-old/src/ExportReader.php")"
 test "$MARKDOWN_VERSION" != 0.6.4
 mv "$test_dir/tree-dependencies" "$test_dir/old-dependencies"
-install_tree_runtime "$bundle/dependencies" 5.2.10
+install_tree_runtime "$bundle/dependencies" 5.2.11
 concrete c5:package:update editorial_markdown
 fixture tree-after
 test -s "$test_dir/tree-state.ok"
@@ -106,7 +106,7 @@ fetch -f -D "$test_dir/code.headers" "$origin/code-sample.md" > "$test_dir/new-c
 grep -Eiq '^Cache-Control:.*no-store' "$test_dir/code.headers"
 grep -Fq 'Text ~pair <code>&#126;&#60;sample&#62;</code>' "$test_dir/new-code"
 grep -Fq "$origin/code-sample.md" "$test_dir/previous-index"
-echo 'Verified converter 5.2.8 to 5.2.10, changed code withheld and regenerated.'
+echo 'Verified converter 5.2.8 to 5.2.11, changed code withheld and regenerated.'
 echo 'Verified unchanged phone link across upgrade.'
 echo 'Verified updated fingerprint and unchanged Markdown after reconciliation.'
 test "$(cat llms.txt)" = 'Existing publisher'

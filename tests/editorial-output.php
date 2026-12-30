@@ -502,8 +502,10 @@ namespace {
     }
     // A converter-only update can retain a document only if fresh bytes still agree.
     foreach ([
+        [hash_file('sha256', dirname(__DIR__) . '/runtime/composer.lock'), '9df8a4796e148bd5567e895f72b70bbe0c155d32039cdac42edf59244740b6e8'],
+        ['14580b148bfd10c62a14fb1c6669a4bc26e35349f11aa30d194c14891acdd766', '9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb'],
         [hash_file('sha256', dirname(__DIR__) . '/runtime/composer.lock'), '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf'],
-        ['9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb', '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd'],
+        ['14580b148bfd10c62a14fb1c6669a4bc26e35349f11aa30d194c14891acdd766', '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd'],
     ] as [$currentLock, $previousLock]) {
         $oldInputs = $live;
         $oldInputs[6] = $previousLock;
@@ -511,7 +513,7 @@ namespace {
         $newInputs[6] = $currentLock;
         $oldHash = hash('sha256', serialize($oldInputs));
         $bodyHash = hash('sha256', $currentBody);
-        assertEditorialOutput(PreviousExport::matches($newInputs, $oldHash, $bodyHash), 'Lost unchanged 0.6.4 export.');
+        assertEditorialOutput(PreviousExport::matches($newInputs, $oldHash, $bodyHash), 'Lost unchanged converter upgrade export.');
         $newInputs[1]['version'] = 999;
         assertEditorialOutput(!PreviousExport::matches($newInputs, $oldHash, $bodyHash), 'Changed version accepted.');
         $newInputs[1] = $oldInputs[1];
@@ -520,7 +522,7 @@ namespace {
         $newInputs[6] = $currentLock;
         $oldInputs[1]['blocks'] = $newInputs[1]['blocks'] = [[1, 'content', '<p>Text ~pair <code>~&lt;sample&gt;</code></p>']];
         $oldBody = str_replace('`example`', 'Text ~pair `~<sample>`', $currentBody);
-        assertEditorialOutput(!PreviousExport::matches($newInputs, hash('sha256', serialize($oldInputs)), hash('sha256', $oldBody)), 'Changed 0.6.4 output accepted.');
+        assertEditorialOutput(!PreviousExport::matches($newInputs, hash('sha256', serialize($oldInputs)), hash('sha256', $oldBody)), 'Changed converter output accepted.');
     }
     $oldBody = str_replace('`example`', '`<span>example</span>`', $currentBody);
     assertEditorialOutput(!PreviousExport::matches($live, $priorFingerprint, hash('sha256', $oldBody)), 'Stale inline code accepted.');
@@ -605,6 +607,7 @@ namespace {
     $uncredited = (new EditorialHtml($sourceUrl, 'https://example.test'))->imageFigure(12);
     assertEditorialOutput(!str_contains($uncredited, 'Image credit:') && !str_contains($uncredited, 'License:'), 'Unavailable image metadata was invented.');
     foreach ([
+        'code after backslash' => ['<p>Path \\<code>&lt;sample&gt;</code></p>', 'Path \\\\<code>&#60;sample&#62;</code>'],
         'code with tilde' => ['<p>Text ~pair <code>~&lt;sample&gt;</code></p>', 'Text ~pair <code>&#126;&#60;sample&#62;</code>'],
         'code inside link' => ['<p><a href="https://example.test/">Guide <code>](two)</code></a></p>', '[Guide <code>&#93;&#40;two&#41;</code>](https://example.test/)'],
         'link label' => ['<p><a href="https://example.test/">Guide [part](two)</a></p>', '[Guide &#91;part&#93;(two)](https://example.test/)'],

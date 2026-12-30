@@ -6,7 +6,7 @@ namespace Concrete\Package\EditorialMarkdown\Src;
 
 defined('C5_EXECUTE') or die('Access Denied.');
 
-// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2, 0.6.3 and 0.6.4 exports while the normal worker catches up.
+// Read-only bridge for unmodified 0.5.2, 0.6.0, 0.6.1, 0.6.2, 0.6.3, 0.6.4 and 0.6.5 exports while the normal worker catches up.
 final class PreviousExport
 {
     private const CURRENT_HTML = '38b2b24c724a955a205c4c79be2859232649eb03055f1d147cb89f24e75584df';
@@ -34,14 +34,19 @@ final class PreviousExport
             return false;
         }
         // Only the converter lock changed since 0.6.4. Keep every live source input.
-        $lock064 = match ($inputs[6]) {
+        $lock065 = match ($inputs[6]) {
+            'ea35bfb46a6f9e3b30b821880ccfa2bd85e401a52848f4c8579c12feb66f765f' => '9df8a4796e148bd5567e895f72b70bbe0c155d32039cdac42edf59244740b6e8',
+            '14580b148bfd10c62a14fb1c6669a4bc26e35349f11aa30d194c14891acdd766' => '9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb',
+            default => null,
+        };
+        $lock064 = match ($lock065 ?? $inputs[6]) {
             '9df8a4796e148bd5567e895f72b70bbe0c155d32039cdac42edf59244740b6e8' => '62f27b82fb0097cf1cd5c9f40d5759c563568704e7b23792644cd29e1676efbf',
             '9205b852cf6ec847a811d79b376e0a92a015de60b95514af25d619fdfc74accb' => '6f021bee48d464d30b4086e25a12123334f51f2923ebe9695118ab6c32b60fbd',
             default => null,
         };
-        if ($lock064 !== null) {
+        foreach (array_filter([$lock065, $lock064]) as $lock) {
             $previous = $inputs;
-            $previous[6] = $lock064;
+            $previous[6] = $lock;
             if (hash('sha256', serialize($previous)) === $fingerprint) {
                 return hash('sha256', ExportStore::payload($data, $settings)) === $digest;
             }

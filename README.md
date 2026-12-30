@@ -24,7 +24,7 @@ Compare each article with the Markdown generated from the same Concrete CMS page
 
 Use Concrete CMS 9.5.5 or later on PHP 8.2–8.x with DOM, XML and mbstring. Use the default site at the root of its own domain. Check [tested versions and optional requirements](docs/compatibility.md).
 
-Start on a test site. Version 0.6.5 includes a security update. Review the [converter advisory](docs/compatibility.md#converter-advisory).
+Start on a test site. **The published 0.6.5 bundles contain a converter affected by a security advisory.** The source update requires 5.2.11 or later in the 5.x series. Review the [converter advisory](docs/compatibility.md#converter-advisory).
 
 **Already installed?** Follow the [upgrade and rollback guide](docs/upgrading.md) before replacing any files.
 
