@@ -32,6 +32,7 @@
 
 - [Compatibility](compatibility.md) — distinguish package requirements from verified combinations.
 - [Release readiness](release-readiness.md) — review integration results and deployment checks.
+- [Publication timing for issue #15](publication-timing.md) — compare three experimental readers during incremental export.
 - [Historical measurements](performance.md#measured-on-2026-12-15) — examine the original scheduled index benchmark.
 - [Changelog](../CHANGELOG.md) — find changes by version.
 
