@@ -14,7 +14,7 @@ trap cleanup EXIT
 mkdir "$work/previous"
 bash "$root/scripts/extract-upgrade.sh" 0.3.0 "$work/previous"
 mkdir "$work/previous/recent"
-bash "$root/scripts/extract-upgrade.sh" 0.6.4 "$work/previous/recent"
+bash "$root/scripts/extract-upgrade.sh" 0.6.5 "$work/previous/recent"
 # Install only the pinned previous runtime in the disposable fixture.
 composer install --working-dir="$work/previous/recent/dependencies" --no-dev --no-plugins --no-scripts --prefer-dist --no-interaction
 diff -qr "$root/editorial_markdown" "$bundle/editorial_markdown"

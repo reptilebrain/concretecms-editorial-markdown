@@ -17,7 +17,7 @@ $version = $db->fetchOne('SELECT pkgVersion FROM Packages WHERE pkgHandle = ?', 
 $path = $directory . '/tree-state';
 
 if ($action === 'tree-before') {
-    if ($version !== '0.6.4') {
+    if ($version !== '0.6.5') {
         throw new RuntimeException('Unexpected previous package.');
     }
     app('config')->save('concrete.seo.url_rewriting', true);
@@ -47,7 +47,7 @@ if ($action === 'tree-before') {
         'cName' => 'Code sample', 'cHandle' => 'code-sample',
     ], Template::getByHandle('full'));
     $code->addBlock(BlockType::getByHandle('content'), 'Main', [
-        'content' => '<p>Text ~pair <code>~&lt;sample&gt;</code></p>',
+        'content' => '<p>Path \\<code>&lt;sample&gt;</code></p>',
     ]);
     $code->getVersionObject()->approve();
     $runtime = DIR_BASE . '/packages/editorial_markdown/runtime/vendor';

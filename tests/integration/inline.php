@@ -27,7 +27,7 @@ if (PHP_SAPI !== 'cli' || !$dir || DIR_BASE !== $dir . '/site/public'
 $action = $args[0] ?? '';
 $db = app('database')->connection();
 $version = $db->fetchOne("SELECT pkgVersion FROM Packages WHERE pkgHandle='editorial_markdown'");
-if ($version !== (in_array($action, ['prepare', 'old'], true) ? '0.6.4' : getenv('MARKDOWN_VERSION'))) {
+if ($version !== (in_array($action, ['prepare', 'old'], true) ? '0.6.5' : getenv('MARKDOWN_VERSION'))) {
     throw new RuntimeException('Wrong version.');
 }
 if ($action === 'old') {

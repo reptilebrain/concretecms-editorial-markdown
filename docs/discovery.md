@@ -54,7 +54,9 @@ Existing Link headers, duplicate Markdown hints and signed-in requests suppress 
 
 With incremental delivery, guest Markdown pages and the text index enabled, try
 `/llms-index.txt?tree=@` on a test site. This requires Pretty URLs, the default
-index path, a canonical site URL, a catalogue key and PHP Sodium. The regular
+index path, a canonical site URL, a catalogue key and PHP Sodium.
+Starting with 0.6.6, clients that encode the root as `tree=%40` can use the same
+index and pagination links. An empty `tree=` remains invalid. The regular
 `/llms-index.txt` still returns the complete index.
 
 In Dashboard, select **Update changed pages only**, enable Markdown pages and the
