@@ -16,13 +16,13 @@ The pinned 9.5.6 distribution reports **9.5.5** internally. The receipt identifi
 - All methods need a canonical origin for the default site at the domain root and a readable converter. The Dashboard ZIP bundles it.
 - Individual on-demand pages can use PATH_INFO without Pretty URLs. On-demand lists need PHP Sodium and a cursor key initialized by saving. See [addresses](discovery.md#direct-discovery).
 - Stored methods require Pretty URLs, shared writable private storage outside the web root and a scheduler. Incremental delivery also needs an independent guest verifier via PHP CLI or a dedicated PHP-FPM pool. Section browsing needs Sodium, a catalogue key and the default index path. See [delivery modes](delivery-modes.md).
-- The [current Composer manifest](../composer.json) requires `league/html-to-markdown` `^5.2.10`. The 0.6.4 manifest allowed `^5.2.8`.
+- The [current Composer manifest](../composer.json) requires `league/html-to-markdown` `^5.2.11`. The 0.6.4 manifest allowed `^5.2.8`.
 
 ## Converter advisory
 
 The [0.6.5 release](https://github.com/reptilebrain/concretecms-editorial-markdown/releases/tag/v0.6.5) bundles `league/html-to-markdown` 5.2.10 in the Dashboard and operator ZIPs. The developer ZIP requires a separate Composer install.
 
-The [upstream advisory](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr) covers versions through 5.2.9, including 5.2.8 bundled with 0.6.4. Some Markdown renderers can interpret code or link text as active content. See the [5.2.10 fixes](https://github.com/thephpleague/html-to-markdown/blob/5.2.10/CHANGELOG.md). Sanitize HTML after rendering Markdown and review custom converters.
+The [upstream advisory](https://github.com/thephpleague/html-to-markdown/security/advisories/GHSA-pgg8-xfc5-wqqr) covers versions through 5.2.10, including the converters bundled with 0.6.4 and 0.6.5. Some Markdown renderers can interpret code or link text as active content. See the [5.2.11 fixes](https://github.com/thephpleague/html-to-markdown/blob/5.2.11/CHANGELOG.md). Sanitize HTML after rendering Markdown and review custom converters.
 
 [Upgrade the package and its runtime together](upgrading.md#security-update-from-064-to-065), then refresh stored exports. For a private Composer installation, run `composer show --locked league/html-to-markdown` and `composer audit --locked` in the consumer directory.
 
